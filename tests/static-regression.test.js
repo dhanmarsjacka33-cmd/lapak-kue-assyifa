@@ -212,11 +212,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\\.js\\?v=8\\.0/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\\.js\\?v=8\\.0/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\\.js\\?v=8\\.0" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v19/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\\.js\\?v=8\\.0/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\\.js\\?v=8\\.3/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\\.js\\?v=8\\.3/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\\.js\\?v=8\\.3" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v22/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\\.js\\?v=8\\.3/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -265,3 +265,16 @@ for (const token of ['countDipesan', 'countSiap', 'countSelesai', 'countBatal'])
 }
 has(frontend, /Tampilkan Riwayat/, 'Customer orders must clearly label the history toggle');
 has(frontend, /Sembunyikan Riwayat/, 'Customer orders must explain how to hide completed history');
+
+
+// Admin supplier balance UI: distinguish outstanding obligations from paid history.
+has(frontend, /Total Tagihan Belum Dibayar/, 'Supplier page must label outstanding balances clearly');
+has(frontend, /Total tercatat sudah dibayar/, 'Supplier page must separate paid history from outstanding balances');
+has(frontend, /Tagihan yang Perlu Dibayar/, 'Supplier page must group payable supplier invoices explicitly');
+has(frontend, /Rincian Tagihan/, 'Supplier page must use an explicit invoice detail action');
+has(frontend, /Proses Pembayaran/, 'Supplier page must use an explicit payment action');
+has(frontend, /statusLabel = belumDibayar \? 'Belum dibayar' : item\.status === 'Bayar' \? 'Lunas'/, 'Supplier transaction history must translate internal states into clear labels');
+has(frontend, /Riwayat Pembayaran/, 'Supplier page must provide a direct route to payment history');
+has(backend, /pendingCount: 0, totalDibayar: 0, countDibayar: 0/, 'Supplier balance summary must expose pending and paid totals separately');
+has(backend, /if \(k\.status === 'Pending'\)/, 'Supplier balance must calculate outstanding invoices from pending rows');
+has(backend, /else if \(k\.status === 'Bayar'\)/, 'Supplier balance must calculate paid history from paid rows');
