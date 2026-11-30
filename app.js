@@ -738,17 +738,38 @@ function addPengRow() {
 // ============================================
 function tabHome() {
   const d = S.dash || { kasBesar: 0, pendingCount: 0, todayPenjualan: 0, todaySetoranCount: 0, recentKas: [], utangKonsinyasi: 0, todayPesananCount: 0 };
-  let html = `<div class="hero hero-amber"><div class="hero-label">Saldo Kas Besar</div><div class="hero-value">${fmtRp(d.kasBesar)}</div><div class="hero-sub">${d.todaySetoranCount} setoran hari ini</div></div>
+  const pending = Number(d.pendingCount) || 0;
+  const utang = Number(d.utangKonsinyasi) || 0;
+  const pesanan = Number(d.todayPesananCount) || 0;
+  const needsAttention = pending + (utang > 0 ? 1 : 0) + pesanan;
+  let html = `
+    <div class="hero hero-amber">
+      <div class="hero-label">Saldo Kas Besar</div>
+      <div class="hero-value">${fmtRp(d.kasBesar)}</div>
+      <div class="hero-sub">Ringkasan kas · ${Number(d.todaySetoranCount) || 0} setoran hari ini</div>
+    </div>
+    <div class="row-between mb-2"><h3 class="card-title" style="margin:0">Ringkasan Hari Ini</h3><span class="text-xs text-gray">Aktivitas lapak</span></div>
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">Penjualan Hari Ini</div><div class="kpi-value text-green" style="font-size:16px">${fmtRp(d.todayPenjualan)}</div></div>
-      <div class="kpi"><div class="kpi-label">Pesanan Hari Ini</div><div class="kpi-value text-amber">${d.todayPesananCount || 0}</div></div>
-    </div>`;
-  if (d.utangKonsinyasi > 0) html += `<div class="alert alert-warn">${ico('truck','ico')}<div style="flex:1"><strong>Utang Titipan: ${fmtRp(d.utangKonsinyasi)}</strong><br><button class="btn btn-primary btn-sm mt-2" data-act="tab" data-tab="konsinyasi">Bayar</button></div></div>`;
-  if (d.pendingCount > 0) html += `<div class="alert alert-warn">${ico('inbox','ico')}<div style="flex:1"><strong>${d.pendingCount} setoran pending</strong><br><button class="btn btn-primary btn-sm mt-2" data-act="tab" data-tab="setoran">Lihat</button></div></div>`;
-  html += `<div class="row" style="gap:8px;margin-bottom:16px"><button class="btn btn-ghost btn-block" data-act="tab" data-tab="analisis-performa">${ico('pie-chart','ico-sm')} Analisis</button></div>
+      <div class="kpi"><div class="kpi-label">Penjualan</div><div class="kpi-value text-green" style="font-size:16px">${fmtRp(d.todayPenjualan)}</div></div>
+      <div class="kpi"><div class="kpi-label">Pesanan</div><div class="kpi-value text-amber">${pesanan}</div></div>
+    </div>
+    <div class="card">
+      <div class="row-between mb-2"><h3 class="card-title" style="margin:0">${ico('alert-circle')} Perlu Perhatian</h3><span class="badge ${needsAttention ? 'badge-warn' : 'badge-success'}">${needsAttention ? 'Perlu dicek' : 'Aman'}</span></div>`;
+  if (pending > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${pending} setoran menunggu pemeriksaan</div><div class="list-item-sub">Periksa rincian sebelum menerima setoran.</div></div><button class="btn btn-primary btn-sm" data-act="tab" data-tab="setoran">Periksa</button></div>`;
+  if (utang > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">Utang titipan supplier</div><div class="list-item-sub">${fmtRp(utang)} masih menjadi kewajiban lapak.</div></div><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="konsinyasi">Lihat</button></div>`;
+  if (pesanan > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${pesanan} pesanan hari ini</div><div class="list-item-sub">Buka daftar untuk memeriksa status pesanan.</div></div><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="pesanan-pelanggan">Lihat</button></div>`;
+  if (!needsAttention) html += `<div class="empty" style="padding:16px 8px">${ico('check-circle','ico')}<p>Tidak ada hal yang perlu ditindaklanjuti dari ringkasan ini.</p></div>`;
+  html += `</div>
+    <h3 class="card-title">${ico('zap')} Akses Cepat</h3>
+    <div class="form-grid mb-3">
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="kas">${ico('wallet','ico-sm')} Buku Kas</button>
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="setoran">${ico('file','ico-sm')} Setoran</button>
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="pesanan-pelanggan">${ico('shopping-bag','ico-sm')} Pesanan</button>
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="konsinyasi">${ico('truck','ico-sm')} Titipan Supplier</button>
+    </div>
     <h3 class="card-title">${ico('wallet')} Kas Terbaru</h3>`;
   if (!d.recentKas || !d.recentKas.length) html += '<div class="empty">' + ico('inbox','ico') + '<p>Belum ada transaksi</p></div>';
-  else html += d.recentKas.map(k => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(k.keterangan)}</div><div class="list-item-sub">${esc(k.tanggal)}${k.metode ? ' · ' + esc(k.metode) : ''}</div></div><div class="text-right"><div class="text-sm font-bold ${k.tipe === 'Masuk' ? 'text-green' : 'text-red'}">${k.tipe === 'Masuk' ? '+' : '-'} ${fmtRp(k.nominal)}</div><div class="text-xs text-gray">${fmtRp(k.saldo)}</div></div></div>`).join('');
+  else html += d.recentKas.slice(0, 5).map(k => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(k.keterangan)}</div><div class="list-item-sub">${esc(k.tanggal)}${k.metode ? ' · ' + esc(k.metode) : ''}</div></div><div class="text-right"><div class="text-sm font-bold ${k.tipe === 'Masuk' ? 'text-green' : 'text-red'}">${k.tipe === 'Masuk' ? '+' : '-'} ${fmtRp(k.nominal)}</div><div class="text-xs text-gray">${fmtRp(k.saldo)}</div></div></div>`).join('');
   return html;
 }
 
@@ -783,7 +804,7 @@ function tabSetoran() {
       <div class="form-grid"><div class="field"><label>Lapak</label><select data-filter-lapak class="select field-sm"><option value="">Semua</option>${S.lapak.map(l => `<option value="${esc(l.id)}" ${f.lapakId === l.id ? 'selected' : ''}>${esc(l.nama)}</option>`).join('')}</select></div><div class="field"><label>Status</label><select data-filter-status class="select field-sm"><option value="">Semua</option><option value="pending" ${f.status === 'pending' ? 'selected' : ''}>Pending</option><option value="approved" ${f.status === 'approved' ? 'selected' : ''}>Approved</option><option value="rejected" ${f.status === 'rejected' ? 'selected' : ''}>Rejected</option></select></div></div>
       <div class="row" style="gap:6px"><button class="btn btn-primary btn-block btn-sm" data-act="apply-setoran-filter">Terapkan</button>${f.dari || f.sampai || f.lapakId || f.status ? `<button class="btn btn-ghost btn-sm" data-act="clear-setoran-filter" style="flex:0 0 auto">Reset</button>` : ''}</div>
     </div>
-    <h3 class="card-title">${ico('inbox')} Pending (${pending.length})</h3>`;
+    <h3 class="card-title">${ico('inbox')} Menunggu Pemeriksaan (${pending.length})</h3>`;
   if (!pending.length) html += '<div class="empty">' + ico('check','ico') + '<p>Tidak ada setoran pending</p></div>';
   else html += pending.map(s => {
     const status = s.selisih === 0 ? 'Match' : s.selisih > 0 ? 'Shortage' : 'Overage';
@@ -798,13 +819,24 @@ function tabSetoran() {
           <div class="row-between text-gray"><span>Tunai diserahkan karyawan</span><span>${fmtRp(s.uangDisetor)}</span></div>
           <div class="row-between text-green font-bold" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span>Total penerimaan Owner</span><span>${fmtRp(s.expectedSetoran)}</span></div>
         </div>
-        <div class="row mt-3" style="gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" data-act="detail-setoran" data-id="${esc(s.id)}">${ico('eye','ico-sm')}</button><button class="btn btn-ghost btn-sm" data-act="edit-setoran" data-id="${esc(s.id)}">${ico('edit','ico-sm')}</button><button class="btn btn-ghost btn-sm" data-act="cetak-struk" data-id="${esc(s.id)}">${ico('print','ico-sm')}</button><button class="btn btn-danger btn-sm" style="flex:1" data-act="reject" data-id="${esc(s.id)}">Tolak</button><button class="btn btn-success btn-sm" style="flex:1" data-act="approve" data-id="${esc(s.id)}">Terima</button></div>
+        <div class="row mt-3" style="gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" data-act="detail-setoran" data-id="${esc(s.id)}">${ico('eye','ico-sm')}</button><button class="btn btn-ghost btn-sm" data-act="edit-setoran" data-id="${esc(s.id)}">${ico('edit','ico-sm')}</button><button class="btn btn-ghost btn-sm" data-act="cetak-struk" data-id="${esc(s.id)}">${ico('print','ico-sm')}</button><button class="btn btn-danger btn-sm" style="flex:1" data-act="reject" data-id="${esc(s.id)}">Tolak Setoran</button><button class="btn btn-success btn-sm" style="flex:1" data-act="approve" data-id="${esc(s.id)}">Terima Setoran</button></div>
       </div>`;
   }).join('');
+  const approved = done.filter(s => s.status === 'approved');
+  const rejected = done.filter(s => s.status === 'rejected');
   if (done.length) {
     const p = paginate(done, S._pageSetoran);
-    html += `<h3 class="card-title mt-3">${ico('file')} Riwayat (${done.length})</h3>`;
-    html += p.items.map(s => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(s.lapakId)} · ${esc(s.tanggal)}</div><div class="list-item-sub">${fmtRp(s.totalSistem)}${s.locked ? ' · 🔒' : ''}</div></div><div class="list-item-actions"><span class="badge ${s.status === 'approved' ? 'badge-success' : 'badge-danger'}">${esc(s.status)}</span><button class="action-btn action-info" data-act="detail-setoran" data-id="${esc(s.id)}" title="Detail">${ico('eye','ico-sm')}</button>${s.status === 'approved' && !s.locked ? '<button class="action-btn action-edit" data-act="add-pembelian-susulan" data-id="' + esc(s.id) + '" title="Tambah pembelian susulan">+</button>' : ''}</div></div>`).join('');
+    const pageApproved = p.items.filter(s => s.status === 'approved');
+    const pageRejected = p.items.filter(s => s.status === 'rejected');
+    html += `<div class="card-title mt-3">${ico('check-circle')} Riwayat Setoran (${done.length})</div>`;
+    if (pageApproved.length) {
+      html += `<h4 class="text-sm text-green mb-2">Diterima (${approved.length})</h4>`;
+      html += pageApproved.map(s => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(s.lapakId)} · ${esc(s.tanggal)}</div><div class="list-item-sub">${fmtRp(s.totalSistem)}${s.locked ? ' · 🔒' : ''}</div></div><div class="list-item-actions"><span class="badge badge-success">Diterima</span><button class="action-btn action-info" data-act="detail-setoran" data-id="${esc(s.id)}" title="Lihat detail">${ico('eye','ico-sm')}</button>${!s.locked ? '<button class="action-btn action-edit" data-act="add-pembelian-susulan" data-id="' + esc(s.id) + '" title="Tambah pembelian susulan">+</button>' : ''}</div></div>`).join('');
+    }
+    if (pageRejected.length) {
+      html += `<h4 class="text-sm text-red mb-2 mt-3">Ditolak (${rejected.length})</h4>`;
+      html += pageRejected.map(s => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(s.lapakId)} · ${esc(s.tanggal)}</div><div class="list-item-sub">${fmtRp(s.totalSistem)}${s.locked ? ' · 🔒' : ''}</div></div><div class="list-item-actions"><span class="badge badge-danger">Ditolak</span><button class="action-btn action-info" data-act="detail-setoran" data-id="${esc(s.id)}" title="Lihat alasan dan detail">${ico('eye','ico-sm')}</button></div></div>`).join('');
+    }
     html += paginationFooter(p, 'setoran-page');
   }
   return html;
