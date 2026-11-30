@@ -681,7 +681,7 @@ function renderRekapForm(d) {
         </div>
       </div>
       <div class="alert alert-info" data-summary>${summaryHTML()}</div>
-      <button class="btn btn-primary btn-block btn-lg ${d.locked ? 'hide' : ''}" data-act="submit-rekap">Kirim Laporan</button>
+      <button type="button" class="btn btn-primary btn-block btn-lg ${d.locked ? 'hide' : ''}" data-act="submit-rekap">Kirim Laporan</button>
     </div>`;
 }
 
@@ -1597,7 +1597,7 @@ function handleClick(e) {
   if (a === 'edit-drop-open') { if (S.karyawan) S.karyawan.editingDrop = true; return render(); }
   if (a === 'cancel-drop-edit') { if (S.karyawan) S.karyawan.editingDrop = false; return render(); }
   if (a === 'save-drop-edit') return karyawanEditDrop();
-  if (a === 'submit-rekap') return doSubmitRekap();
+  if (a === 'submit-rekap') { e.preventDefault(); return doSubmitRekap(); }
   if (a === 'prepare-rekap-draft') return prepareRekapDraft();
   if (a === 'prepare-rekap-supplier') return prepareRekapDraft(id);
   if (a === 'add-peng') return addPengRow();
@@ -2170,6 +2170,10 @@ async function prepareRekapDraft(supplierId) {
 async function doSubmitRekap() {
   if (S.submitting) return;
   const d = S.karyawan;
+  if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) {
+    toast('Data kue lapak belum siap. Muat ulang halaman lalu coba kembali.', 'error');
+    return;
+  }
   const items = d.distribusi.map(x => ({ katalogId: x.katalogId, qtySisa: S.rekap[x.katalogId] || 0 }));
   const pengeluaran = [];
   $$('[data-peng-row]').forEach(r => {
