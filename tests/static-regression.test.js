@@ -253,13 +253,15 @@ has(frontend, /Ringkasan Hari Ini[\\s\\S]*?Perlu Perhatian[\\s\\S]*?Akses Cepat[
 has(frontend, /data-tab="konsinyasi"/, 'Admin home must provide a direct route to supplier obligations');
 has(frontend, /recentKas\.slice\(0, 5\)/, 'Admin home must limit recent cash activity to five entries');
 
-\n// Admin setoran clarity: pending actions and historical outcomes are visibly separated.
+
+// Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\\s\\S]*?Tolak Setoran[\\s\\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
 has(frontend, /pageApproved/, 'Accepted settlements must have a dedicated history group');
 has(frontend, /pageRejected/, 'Rejected settlements must have a dedicated history group');
 has(frontend, /Lihat alasan dan detail/, 'Rejected settlement history must provide access to its details');
 
-\n// Customer order screen: make order status counts and history visibility explicit.
+
+// Customer order screen: make order status counts and history visibility explicit.
 for (const token of ['countDipesan', 'countSiap', 'countSelesai', 'countBatal']) {
   has(frontend, new RegExp(token), 'Customer orders must summarize each operational status: ' + token);
 }
