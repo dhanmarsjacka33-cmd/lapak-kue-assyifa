@@ -113,7 +113,7 @@ has(frontend, /QRIS/, 'Frontend must display QRIS as a payment method');
 has(frontend, /Tunai yang diserahkan karyawan/, 'Frontend must show net cash handed over by employee');
 has(frontend, /Titipan dibayar Tunai \(informasi\)/, 'Supplier payment must be shown as informational, not a deduction');
 
-has(backend, /\['id','status','totalTunai','totalQris','pengeluaran','lapakId'/, 'Approval preflight must require gross cash and operating expense fields');
+has(backend, /\['id','status','totalSistem','totalTunai','totalQris','pengeluaran','lapakId'/, 'Approval preflight must require system sales, gross cash and operating expense fields');
 if (/data-f="uangDisetor"/.test(frontend)) throw new Error('Admin edit form must not expose legacy net-deposit field when ledger uses gross cash and separate expenses');
 
 // Carry-over visibility must match the backend's all-unlinked-payment calculation.
