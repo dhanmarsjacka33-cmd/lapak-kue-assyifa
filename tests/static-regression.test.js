@@ -207,11 +207,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=7\.7/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=7\.6/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=7\.6" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(indexHtml, /app\.js\?v=7\.8/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=7\.8/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=7\.8" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
 has(serviceWorker, /kueassyifa-v17/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=7\.7/, 'Service worker static asset list must preload the new frontend version');
+has(serviceWorker, /app\.js\?v=7\.8/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -223,6 +223,8 @@ if (/Masih ada tagihan titip jual yang belum dibayar/.test(backend)) throw new E
 has(backend, /\['Pending','Bayar'\]\.includes\(String\(draft\.status\)\)/, 'Submitted supplier report may remain unpaid and pending');
 has(backend, /totalTitipanDibayar = totalTitipanTunai \+ totalTitipanQris \+ totalTitipanTransfer/, 'Supplier payments must be included in setoran reconciliation');
 has(backend, /totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Setoran variance must include supplier payments and operating expenses');
+has(backend, /const expectedRemainingUtang = Math\.max\(0, expectedUtang - \(paidAmountByDraftId\[String\(draft\.id\)\] \|\| 0\)\)/, 'Final settlement must validate supplier draft against remaining debt after partial payments');
+has(backend, /const paidAmountByDraftId = \{\}/, 'Final settlement must reconcile supplier payment allocations by invoice before validating drafts');
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
 has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
