@@ -103,6 +103,9 @@ has(backend, /if\(tunaiDiserahkan<0\)/, 'Admin edits must reject negative cash h
 has(backend, /const tunaiDiserahkan=nt-np/, 'Admin edits must not subtract supplier payment metadata from cash handover');
 has(backend, /const uangDisetor = totalTunai;/, 'Employee cash handover must not deduct operating expenses a second time');
 has(backend, /const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Main cash must receive net profit after supplier payments and operating expenses');
+has(approveCode, /totalSistem/, 'Setoran approval must use gross system sales as the sales basis');
+has(approveCode, /totalPenjualan = Number\(data\[i\]\[iTotalSistem\]\) \|\| 0/, 'Main cash profit must start from total system sales, not net cash received');
+if (/const totalPenjualan = totalTunai \+ qris \+ transfer/.test(approveCode)) throw new Error('Supplier payments must not be deducted twice from net cash received');
 has(backend, /kategori:'Keuntungan Bersih'/, 'Approval must post net profit as a single cash inflow');
 if (/kategori:'Pembayaran Titipan Supplier'/.test(backend)) throw new Error('Supplier payments must not create main-cash outflow entries');
 has(backend, /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Operating expenses must be deducted in net-profit calculation, not posted as a separate cash movement');
