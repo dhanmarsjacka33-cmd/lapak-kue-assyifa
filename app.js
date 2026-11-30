@@ -785,7 +785,7 @@ function tabHome() {
 // ============================================
 function tabKas() {
   const d = S.dash || { kasBesar: 0, recentKas: [] };
-  const all = d.recentKas || [];
+  const all = S.kas || [];
   const p = paginate(all, S._pageKas);
   let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('wallet')} Buku Kas</h3><button class="btn btn-primary btn-sm" data-act="add-kas">+ Transaksi</button></div>
     <div class="hero"><div class="hero-label">Saldo Saat Ini</div><div class="hero-value">${fmtRp(d.kasBesar)}</div></div>`;
@@ -2348,6 +2348,7 @@ async function loadTabData(tab) {
   try {
     const tasks = [];
     const sf = {
+      'kas': () => cached('getKas', { token: S.token }, 'kas').then(d => S.kas = d),
       'setoran': () => cached('getSetoranList', { token: S.token, filter: S._setoranFilter || {} }, 'setoran_' + JSON.stringify(S._setoranFilter || {})).then(d => S.setoran = d),
       'belanja': () => cached('getBelanja', { token: S.token, filter: {} }, 'belanja').then(d => S.belanja = d),
       'jadwal': () => cached('getJadwal', { token: S.token, days: 30 }, 'jadwal').then(d => S.jadwal = d),
