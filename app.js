@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v8.3 — Ringkasan Tagihan Supplier */
+/* Kue As-Syifa POS v8.4 — Rincian & Konfirmasi Pembayaran Supplier */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
@@ -3415,31 +3415,61 @@ async function bayarPayrollBulk() {
 }
 
 // KONSINYASI
+function renderSupplierDebtDetailRows(detail) {
+  const items = Array.isArray(detail.items) ? detail.items : [];
+  if (!items.length) return '<div class="empty"><p>Tidak ada tagihan pending.</p></div>';
+  return items.map(item => {
+    const sources = item.sourceBreakdown || item.lapakBreakdown || [];
+    const sourceHtml = sources.map(source => {
+      const when = source.tanggal ? esc(source.tanggal) + ' · ' : '';
+      return '<div class="text-xs text-gray">' + when + esc(source.lapakNama || 'Lapak tidak diketahui') + ': ' + (Number(source.qty) || 0) + ' pcs · ' + fmtRp(source.utang || 0) + '</div>';
+    }).join('');
+    const typeClass = item.jenis === 'Pembelian susulan' ? 'badge-warn' : 'badge-info';
+    return '<div class="card-flat" style="padding:10px;margin-bottom:8px">' +
+      '<div class="row-between" style="gap:8px;align-items:flex-start"><div style="min-width:0;flex:1">' +
+      '<div class="font-semibold text-sm">' + esc(item.nama) + '</div>' +
+      '<span class="badge ' + typeClass + '" style="margin-top:4px">' + esc(item.jenis || 'Titipan terjual') + '</span>' +
+      '</div><strong class="text-sm">' + fmtRp(item.utang) + '</strong></div>' +
+      '<div class="text-xs text-gray mt-2">' + (Number(item.qtyLaku) || 0) + ' pcs × ' + fmtRp(item.hargaTitip) + '</div>' +
+      '<div class="mt-2">' + sourceHtml + '</div></div>';
+  }).join('');
+}
 async function formBayarSupplier(supplierId) {
   if (!supplierId) return toast('Supplier wajib', 'error');
   showLoader();
   try {
     const detail = await api('getKonsinyasiDetailSupplier', { token: S.token, supplierId });
     hideLoader();
-    if (detail.total <= 0) return toast('Tidak ada utang pending.', 'info');
+    if (!detail || Number(detail.total) <= 0) return toast('Tidak ada tagihan yang perlu dibayar.', 'info');
     const sup = S.suppliers.find(s => String(s.id) === String(supplierId)) || {};
-    let body = '<div class="card-flat" style="padding:12px;margin-bottom:12px"><strong>' + esc(sup.nama || supplierId) + '</strong><div class="text-xs text-gray mt-1">' + (detail.groupedCount || detail.count) + ' baris gabungan dari ' + detail.count + ' transaksi/lapak · Titipan: ' + fmtRp(detail.totalTitipan || 0) + ' · Pembelian susulan: ' + fmtRp(detail.totalPembelianSusulan || 0) + '</div><div class="hero" style="margin-top:12px;margin-bottom:0;padding:16px"><div class="hero-label">Total Tagihan Supplier (semua lapak)</div><div class="hero-value" style="font-size:22px;margin-bottom:0">' + fmtRp(detail.total) + '</div></div></div>';
-    body += '<p class="text-xs font-semibold text-gray mb-2">Rincian digabung berdasarkan kue dan supplier, walaupun tanggal atau lapaknya berbeda</p><div style="max-height:300px;overflow-y:auto">';
-    body += detail.items.map(it => {
-      const lapakText = (it.sourceBreakdown || it.lapakBreakdown || []).map(x => (x.tanggal ? x.tanggal + ' · ' : '') + x.lapakNama + ': ' + x.qty + ' pcs').join(' · ');
-      return '<div class="row-between text-xs" style="padding:8px 0;border-bottom:1px solid #f8fafc"><div style="min-width:0;flex:1"><div class="font-semibold">' + esc(it.nama) + ' <span class="badge ' + (it.jenis === 'Pembelian susulan' ? 'badge-warn' : 'badge-info') + '">' + esc(it.jenis || 'Titipan terjual') + '</span></div><div class="text-gray">' + esc(lapakText) + '</div><div class="text-gray">' + it.qtyLaku + ' × ' + fmtRp(it.hargaTitip) + '</div></div><div class="text-right font-bold">' + fmtRp(it.utang) + '</div></div>';
-    }).join('');
-    body += '</div>';
+    const groupedCount = Number(detail.groupedCount) || (detail.items || []).length;
+    let body = '<div class="card-flat" style="padding:12px;margin-bottom:12px">' +
+      '<strong>' + esc(sup.nama || supplierId) + '</strong>' +
+      '<div class="text-xs text-gray mt-1">' + groupedCount + ' kelompok rincian · ' + (Number(detail.count) || 0) + ' transaksi dari seluruh lapak</div>' +
+      '<div class="row-between text-xs mt-2"><span>Titipan terjual</span><strong>' + fmtRp(detail.totalTitipan || 0) + '</strong></div>' +
+      '<div class="row-between text-xs mt-1"><span>Pembelian susulan</span><strong>' + fmtRp(detail.totalPembelianSusulan || 0) + '</strong></div>' +
+      '<div class="hero" style="margin-top:12px;margin-bottom:0;padding:16px"><div class="hero-label">Total yang akan dibayarkan</div><div class="hero-value" style="font-size:22px;margin-bottom:0">' + fmtRp(detail.total) + '</div></div></div>';
+    body += '<p class="text-xs font-semibold text-gray mb-2">Rincian tagihan per jenis kue, tanggal, dan lapak</p>' +
+      '<div style="max-height:300px;overflow-y:auto">' + renderSupplierDebtDetailRows(detail) + '</div>';
+    body += '<div class="alert alert-warn mt-3"><strong>Pembayaran sekaligus:</strong> konfirmasi ini akan membayar seluruh tagihan berstatus belum dibayar milik supplier ini, dari semua lapak.</div>';
     body += '<div class="field mt-3"><label>Metode Pembayaran</label><select data-f="metode" class="select"><option value="Tunai">Tunai</option><option value="QRIS">QRIS</option><option value="Transfer">Transfer</option></select></div>';
     modal({
-      title: 'Bayar Supplier', body,
+      title: 'Konfirmasi Pembayaran Supplier', body,
       actions: [
-        { label: 'Batal', onClick: c => c() },
-        { label: 'Bayar ' + fmtRp(detail.total), className: 'btn-success', onClick: async (c, w) => {
+        { label: 'Kembali', onClick: c => c() },
+        { label: 'Konfirmasi ' + fmtRp(detail.total), className: 'btn-success', onClick: async (c, w) => {
           const metode = w.querySelector('[data-f="metode"]').value;
           c(); showLoader();
-          try { const r = await api('bayarSupplier', { token: S.token, payload: { supplierId, metode } }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { await loadKonsinyasi(); S.dash = await api('getAdminDashboard', { token: S.token }); MEM.clear(); } }
-          catch (e) { toast(e.message, 'error'); }
+          try {
+            const result = await api('bayarSupplier', { token: S.token, payload: { supplierId, metode } });
+            toast(result.message, result.success ? 'success' : 'error');
+            if (result.success) {
+              await loadKonsinyasi();
+              S.riwayatBayarSupplier = await api('getRiwayatBayarSupplier', { token: S.token });
+              S.dash = await api('getAdminDashboard', { token: S.token });
+              MEM.clear();
+            }
+          } catch (e) { toast(e.message, 'error'); }
           finally { hideLoader(); render(); }
         } }
       ]
@@ -3478,10 +3508,19 @@ async function showDetailKonsinyasi(supplierId) {
     const detail = await api('getKonsinyasiDetailSupplier', { token: S.token, supplierId });
     hideLoader();
     const sup = S.suppliers.find(s => String(s.id) === String(supplierId)) || {};
-    let body = '<div class="row-between mb-3"><strong>Total Utang</strong><div class="text-lg font-bold text-red">' + fmtRp(detail.total) + '</div></div><div class="text-xs text-gray mb-3">' + detail.count + ' transaksi pending</div><div style="max-height:400px;overflow-y:auto">';
-    body += detail.items.length ? detail.items.map(it => '<div class="row-between text-sm" style="padding:10px 0;border-bottom:1px solid #f8fafc"><div style="min-width:0;flex:1"><div class="font-semibold">' + esc(it.nama) + '</div><div class="text-xs text-gray">' + esc(it.tanggal) + ' · ' + esc(it.lapakNama) + '</div><div class="text-xs text-gray">' + it.qtyLaku + ' × ' + fmtRp(it.hargaTitip) + '</div></div><div class="text-right font-bold">' + fmtRp(it.utang) + '</div></div>').join('') : '<p class="text-xs text-gray text-center" style="padding:20px">Tidak ada transaksi pending.</p>';
-    body += '</div>';
-    modal({ title: 'Detail: ' + (sup.nama || supplierId), body, actions: [{ label: 'Tutup', onClick: c => c() }, { label: 'Bayar', className: 'btn-success', onClick: c => { c(); formBayarSupplier(supplierId); } }] });
+    const body = '<div class="card-flat" style="padding:12px;margin-bottom:12px">' +
+      '<div class="text-xs text-gray">Total tagihan belum dibayar</div>' +
+      '<div class="text-lg font-bold text-red">' + fmtRp(detail.total || 0) + '</div>' +
+      '<div class="text-xs text-gray mt-1">' + (Number(detail.count) || 0) + ' transaksi · ' + (Number(detail.groupedCount) || 0) + ' kelompok rincian</div>' +
+      '</div><div style="max-height:400px;overflow-y:auto">' + renderSupplierDebtDetailRows(detail) + '</div>';
+    modal({
+      title: 'Rincian Tagihan: ' + (sup.nama || supplierId),
+      body,
+      actions: [
+        { label: 'Tutup', onClick: c => c() },
+        { label: 'Proses Pembayaran', className: 'btn-success', onClick: c => { c(); formBayarSupplier(supplierId); } }
+      ]
+    });
   } catch (e) { hideLoader(); toast(e.message, 'error'); }
 }
 

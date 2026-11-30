@@ -212,11 +212,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=8\.3/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=8\.3/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=8\.3" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v22/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=8\.3/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=8\.4/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=8\.4/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=8\.4" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v23/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=8\.4/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -280,3 +280,14 @@ has(frontend, /Riwayat Pembayaran/, 'Supplier page must provide a direct route t
 has(backend, /pendingCount: 0, totalDibayar: 0, countDibayar: 0/, 'Supplier balance summary must expose pending and paid totals separately');
 has(backend, /if \(k\.status === 'Pending'\)/, 'Supplier balance must calculate outstanding invoices from pending rows');
 has(backend, /else if \(k\.status === 'Bayar'\)/, 'Supplier balance must calculate paid history from paid rows');
+
+
+// Supplier invoice detail and payment confirmation use the backend's grouped source breakdown.
+has(frontend, /function renderSupplierDebtDetailRows\(detail\)/, 'Supplier detail must use a shared renderer for grouped invoice rows');
+has(frontend, /sourceBreakdown \|\| item\.lapakBreakdown/, 'Supplier detail must read the backend source breakdown');
+has(frontend, /source\.tanggal/, 'Supplier detail must show the source transaction date');
+has(frontend, /source\.lapakNama/, 'Supplier detail must show the source outlet');
+has(frontend, /Konfirmasi Pembayaran Supplier/, 'Supplier payment must have an explicit confirmation screen');
+has(frontend, /seluruh tagihan berstatus belum dibayar milik supplier ini, dari semua lapak/, 'Payment confirmation must disclose that all pending supplier invoices across outlets are paid together');
+has(frontend, /Konfirmasi '\s*\+ fmtRp\(detail\.total\)/, 'Payment confirmation must display the payable total');
+has(frontend, /S\.riwayatBayarSupplier = await api\('getRiwayatBayarSupplier'/, 'Successful supplier payment must refresh payment history');
