@@ -4182,14 +4182,30 @@ function apiGetRiwayatBayarSupplier(token, filter) {
   requireRole(token, ['admin']);
   filter = filter || {};
   const supMap = {}; getSheetData('Suppliers').forEach(s => supMap[s.id] = s.nama);
+  const katMap = {}; getSheetData('Katalog').forEach(k => katMap[k.id] = k.nama);
+  const lapakMap = {}; getSheetData('Lapak').forEach(l => lapakMap[l.id] = l.nama);
   const kasMap = {}; getSheetData('Kas').forEach(k => kasMap[String(k.id)] = k);
   const grouped = {};
   getSheetData('Konsinyasi').forEach(k => {
     if (k.status !== 'Bayar') return;
-    const key = String(k.kasId) + '_' + String(k.supplierId);
-    if (!grouped[key]) grouped[key] = { kasId: k.kasId, supplierId: k.supplierId, supplierNama: supMap[k.supplierId] || k.supplierId, bayarAt: k.bayarAt instanceof Date ? Utilities.formatDate(k.bayarAt, Session.getScriptTimeZone(), 'dd MMM yyyy HH:mm') : String(k.bayarAt || ''), bayarBy: k.bayarBy || '', metode: (kasMap[String(k.kasId)] || {}).metode || ((String((kasMap[String(k.kasId)] || {}).keterangan || '').match(/\[(Tunai|QRIS|Transfer)\]\s*$/i) || [])[1] || ''), total: 0, count: 0 };
-    grouped[key].total += Number(k.utang) || 0;
-    grouped[key].count++;
+    const kasId = String(k.kasId || '');
+    const key = kasId + '_' + String(k.supplierId);
+    if (!grouped[key]) grouped[key] = { historyKey: key, kasId: k.kasId || '', supplierId: k.supplierId, supplierNama: supMap[k.supplierId] || k.supplierId, bayarAt: k.bayarAt instanceof Date ? Utilities.formatDate(k.bayarAt, Session.getScriptTimeZone(), 'dd MMM yyyy HH:mm') : String(k.bayarAt || ''), bayarBy: k.bayarBy || '', metode: (kasMap[kasId] || {}).metode || ((String((kasMap[kasId] || {}).keterangan || '').match(/\\[(Tunai|QRIS|Transfer)\\]\\s*$/i) || [])[1] || ''), total: 0, count: 0, detailAvailable: !!kasId, items: [] };
+    const entry = grouped[key];
+    entry.total += Number(k.utang) || 0;
+    entry.count++;
+    // kasId is the exact link written to every invoice row during payment.
+    // Do not infer links for legacy rows where that identifier is missing.
+    if (kasId) entry.items.push({
+      id: String(k.id || ''),
+      nama: katMap[k.katalogId] || k.katalogId || 'Produk',
+      tanggal: formatDate(k.tanggal),
+      lapakNama: lapakMap[k.lapakId] || k.lapakId || '-',
+      qty: Number(k.qtyLaku) || 0,
+      hargaTitip: Number(k.hargaTitip) || 0,
+      utang: Number(k.utang) || 0,
+      jenis: String(k.catatan || '').indexOf('PEMBELIAN_SUSULAN|') === 0 ? 'Pembelian susulan' : 'Titipan terjual'
+    });
   });
   let list = Object.values(grouped).sort((a, b) => {
     const ta = new Date((kasMap[String(a.kasId)] || {}).tanggal || a.bayarAt || 0).getTime() || 0;
