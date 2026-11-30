@@ -252,6 +252,7 @@ has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !S
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
+has(frontend, /Bagian ini opsional, bukan syarat kirim laporan utama/, 'Supplier draft preparation must be clearly optional for daily report submission');
 has(backend, /Supplier boleh dibayar setelah laporan dikirim/, 'Backend must permit reporting before supplier payment is completed');
 has(backend, /status:'Pending'/, 'Unpaid supplier invoices created during report submission must remain pending');
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
