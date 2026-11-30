@@ -1307,9 +1307,9 @@ function tabKonsinyasi() {
       <div class="hero-value">${fmtRp(totalUtang)}</div>
       <div class="hero-sub">${supplierPerluBayar} supplier · ${jumlahTagihanPending} baris tagihan dari seluruh lapak</div>
     </div>
-    <div class="grid grid-2 mb-3">
-      <div class="card"><div class="text-xs text-gray">Supplier perlu dibayar</div><div class="text-xl font-bold">${supplierPerluBayar}</div><div class="text-xs text-gray">dengan tagihan tersisa</div></div>
-      <div class="card"><div class="text-xs text-gray">Total tercatat sudah dibayar</div><div class="text-lg font-bold text-green">${fmtRp(totalDibayar)}</div><div class="text-xs text-gray">riwayat invoice berstatus lunas</div></div>
+    <div class="row mb-3" style="gap:8px;flex-wrap:wrap">
+      <div class="card" style="flex:1;min-width:140px"><div class="text-xs text-gray">Supplier perlu dibayar</div><div class="text-xl font-bold">${supplierPerluBayar}</div><div class="text-xs text-gray">dengan tagihan tersisa</div></div>
+      <div class="card" style="flex:1;min-width:140px"><div class="text-xs text-gray">Total tercatat sudah dibayar</div><div class="text-lg font-bold text-green">${fmtRp(totalDibayar)}</div><div class="text-xs text-gray">riwayat invoice berstatus lunas</div></div>
     </div>
     <h3 class="card-title">${ico('list')} Tagihan yang Perlu Dibayar</h3>
     <p class="text-xs text-gray mb-2">Nilai di bawah adalah sisa tagihan berstatus belum dibayar. Pembayaran supplier tetap dicatat satu kali untuk seluruh lapak supplier tersebut.</p>
