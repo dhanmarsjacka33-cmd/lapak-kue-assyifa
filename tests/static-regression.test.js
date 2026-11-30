@@ -256,7 +256,6 @@ has(backend, /if\(old && paidIds\[old\.id\]\) \{[\s\S]*?Jangan mengembalikan uta
 has(backend, /const dropMap = \{\}/, 'Supplier report must recover received stock for a draft not yet linked to a daily settlement');
 has(backend, /qtySisa = hasDetail \? \(Number\(detail\.qtySisa\) \|\| 0\) : Math\.max\(0, qtyDrop - \(Number\(k\.qtyLaku\) \|\| 0\)\)/, 'Unsubmitted supplier report must show the correct remaining stock');
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
-has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
 has(frontend, /Tagihan supplier dibuat otomatis/, 'Daily report must create supplier invoices automatically without requiring supplier-by-supplier preparation');
@@ -267,8 +266,8 @@ has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/,
 has(frontend, /\$\{rekapItems\.map\(it =>/, 'Recap must render the full sorted distribution list');
 has(backend, /Supplier boleh dibayar setelah laporan dikirim/, 'Backend must permit reporting before supplier payment is completed');
 has(backend, /status:'Pending'/, 'Unpaid supplier invoices created during report submission must remain pending');
-has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
-has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
+assert.doesNotMatch(frontend, /data-act="prepare-rekap-(?:supplier|draft)"/, 'Main recap must not require or offer supplier-by-supplier preparation');
+assert.doesNotMatch(frontend, /function prepareRekapDraft\(/, 'Main recap must not rely on a separate supplier preparation step');
 has(frontend, /total - totalTitipan - \(tunai \+ qris \+ transfer \+ pengeluaran\)/, 'Employee preview must use the same reconciliation formula as backend');
 
 
