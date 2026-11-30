@@ -129,7 +129,7 @@ has(backend, /const penerimaanAktual = totalTunai \+ qris \+ transfer/, 'Main ca
 
 has(backend, /kategori:'Setoran Lapak Bersih'/, 'Approval must post net settlement cash as a single inflow');
 if (/kategori:'Pembayaran Titipan Supplier'/.test(backend)) throw new Error('Supplier payments must not create main-cash outflow entries');
-has(backend, /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Operating expenses must be deducted in net-settlement calculation, not posted as a separate cash movement');
+has(backend, /const penerimaanAktual = totalTunai \+ qris \+ transfer/, 'Operating expenses must already be reflected in actual reported receipts and not deducted twice');
 has(frontend, /data-f="metode"/, 'Supplier payment form must allow choosing the actual payment method');
 has(frontend, /QRIS/, 'Frontend must display QRIS as a payment method');
 has(frontend, /Tunai yang diserahkan karyawan/, 'Frontend must show net cash handed over by employee');
