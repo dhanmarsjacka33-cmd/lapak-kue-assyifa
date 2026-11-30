@@ -5,7 +5,7 @@ const CACHE_DYNAMIC = CACHE_VERSION + '-dynamic';
 
 const STATIC_ASSETS = [
   './', './index.html', './manifest.json',
-  './styles.css?v=6.8', './app.js?v=8.0', './config.js'
+  './styles.css?v=6.8', './app.js?v=8.1', './config.js'
 ];
 
 self.addEventListener('install', e => {
