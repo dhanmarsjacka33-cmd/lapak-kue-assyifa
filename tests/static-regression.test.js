@@ -298,6 +298,17 @@ has(testingHtml, /app\.js\?v=8\.8/, 'Testing page must request the rejected-seto
 has(serviceWorker, /kueassyifa-v27/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
 has(serviceWorker, /app\.js\?v=8\.8/, 'Service worker must preload the rejected-setoran correction UI version');
 
+// Admin setoran inbox: always fetch fresh and never hide pending rows behind history filters.
+has(frontend, /'setoran': \(\) => api\('getSetoranList', \{ token: S\.token, filter: \{\} \}\)/, 'Admin setoran inbox must bypass cache and fetch all statuses on tab open');
+has(frontend, /const pending = list\.filter\(s => s\.status === 'pending'\);[\s\S]*?if \(s\.status === 'pending'\) return false;/, 'Pending inbox must remain independent from historical filters');
+has(frontend, /async function refreshSetoran\(\)/, 'Admin must have a manual fresh reload for the setoran inbox');
+has(frontend, /Filter hanya diterapkan pada riwayat/, 'Date, outlet and status filters must not hide pending inbox items');
+has(frontend, /refresh-setoran/, 'Setoran UI must expose a refresh control');
+has(indexHtml, /app\\.js\\\?v=8\\.9/, 'Main app must request fresh setoran inbox version');
+has(testingHtml, /app\\.js\\\?v=8\\.9/, 'Testing app must request fresh setoran inbox version');
+has(serviceWorker, /kueassyifa-v28/, 'Service worker cache must be invalidated for fresh setoran inbox');
+has(serviceWorker, /app\\.js\\\?v=8\\.9/, 'Service worker must preload fresh setoran inbox version');
+
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
 has(frontend, /pageApproved/, 'Accepted settlements must have a dedicated history group');
