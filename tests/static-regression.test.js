@@ -366,3 +366,11 @@ has(backend, /d\.profitKotor = d\.profit; d\.profit -= d\.pengeluaran/, 'Analyti
 has(backend, /perLapak\[lapakId\]\.profit -= Number\(s\.pengeluaran\)/, 'Outlet analytics profit must be net of operating expenses');
 has(frontend, /Profit Bersih/, 'Analytics and report UI must explicitly label net profit');
 has(frontend, /Profit Kotor/, 'Report UI must explicitly label gross profit');
+
+
+// Cash ledger must record actual reported receipts, not reconstruct expected sales proceeds.
+has(backend, /const penerimaanAktual = totalTunai \+ qris \+ transfer/, 'Cash approval must use actual cash, QRIS, and transfer received');
+has(backend, /nominal:penerimaanAktual/, 'Cash ledger inflow must equal the actual reported receipts');
+has(backend, /expectedSetoran:penerimaanAktual/, 'Approval notification must show the actual settlement receipt');
+has(backend, /selisih = totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Settlement variance must remain visible against sales, supplier payments, receipts, and expenses');
+assert.doesNotMatch(backend.slice(backend.indexOf('function apiApproveSetoran'), backend.indexOf('function apiRejectSetoran')), /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Cash approval must not reconstruct receipts from sales and deductions');
