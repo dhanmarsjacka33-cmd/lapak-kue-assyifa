@@ -258,3 +258,10 @@ has(frontend, /Menunggu Pemeriksaan[\\s\\S]*?Tolak Setoran[\\s\\S]*?Terima Setor
 has(frontend, /pageApproved/, 'Accepted settlements must have a dedicated history group');
 has(frontend, /pageRejected/, 'Rejected settlements must have a dedicated history group');
 has(frontend, /Lihat alasan dan detail/, 'Rejected settlement history must provide access to its details');
+
+\n// Customer order screen: make order status counts and history visibility explicit.
+for (const token of ['countDipesan', 'countSiap', 'countSelesai', 'countBatal']) {
+  has(frontend, new RegExp(token), 'Customer orders must summarize each operational status: ' + token);
+}
+has(frontend, /Tampilkan Riwayat/, 'Customer orders must clearly label the history toggle');
+has(frontend, /Sembunyikan Riwayat/, 'Customer orders must explain how to hide completed history');
