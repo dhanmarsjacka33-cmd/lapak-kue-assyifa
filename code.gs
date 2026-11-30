@@ -2892,18 +2892,13 @@ function apiApproveSetoran(token, idSetoran) {
     const kasData = kasSheet.getDataRange().getValues();
     const iSaldo = kasData[0].indexOf('saldo');
     let saldo = kasData.length > 1 ? Number(kasData[kasData.length - 1][iSaldo]) || 0 : 0;
-    const pembayaranSupplier = getSheetData('BayarTitipanKaryawan')
-      .filter(b => String(b.setoranId) === String(idSetoran) && String(b.status || 'Active') === 'Active');
-    const totalPembayaranSupplier = pembayaranSupplier.reduce((sum, b) => sum + (Number(b.totalBayar) || 0), 0);
-    // Kas Utama menerima keuntungan bersih dari penjualan sistem.
-    // Tunai/QRIS/transfer adalah penerimaan aktual setelah pembayaran supplier;
-    // menguranginya lagi dengan pembayaran supplier akan menghitung pembayaran dua kali.
-    const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional;
-    if (keuntunganBersih < 0)
-      return { success:false, message:'Pembayaran supplier dan pengeluaran operasional melebihi total penjualan. Setoran ditahan untuk pemeriksaan.' };
+    // Buku Kas mencatat uang yang benar-benar diterima pusat dari lapak.
+    // Pembayaran supplier dan pengeluaran sudah terjadi sebelum angka tunai/QRIS/transfer dilaporkan;
+    // jangan hitung ulang dari total penjualan karena selisih setoran harus tetap terlihat.
+    const penerimaanAktual = totalTunai + qris + transfer;
     const newRows = [];
-    if (keuntunganBersih > 0) {
-      saldo += keuntunganBersih;
+    if (penerimaanAktual > 0) {
+      saldo += penerimaanAktual;
       newRows.push({
         id:'KS'+Utilities.getUuid().slice(0,8).toUpperCase(),
         tanggal:new Date(),
@@ -2911,7 +2906,7 @@ function apiApproveSetoran(token, idSetoran) {
         tipe:'Masuk',
         kategori:'Setoran Lapak Bersih',
         metode:'Internal',
-        nominal:keuntunganBersih,
+        nominal:penerimaanAktual,
         saldo
       });
     }
