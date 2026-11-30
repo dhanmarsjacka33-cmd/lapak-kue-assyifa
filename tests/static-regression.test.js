@@ -225,7 +225,7 @@ has(backend, /if\(row\.setoranId\) return \{success:false,message:'Laporan lapak
 
 // New supplier reporting and setoran accounting rules.
 if (/Masih ada tagihan titip jual yang belum dibayar/.test(backend)) throw new Error('Unpaid supplier invoices must not block daily settlement submission');
-has(backend, /\['Pending','Bayar'\]\.includes\(String\(draft\.status\)\)/, 'Submitted supplier report may remain unpaid and pending');
+has(backend, /expectedRemainingUtang > 0 \? String\(draft\.status\) === 'Pending' : String\(draft\.status\) === 'Bayar'/, 'Submitted supplier report must retain pending status until its reconciled balance reaches zero');
 has(backend, /totalTitipanDibayar = totalTitipanTunai \+ totalTitipanQris \+ totalTitipanTransfer/, 'Supplier payments must be included in setoran reconciliation');
 has(backend, /totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Setoran variance must include supplier payments and operating expenses');
 has(backend, /const expectedRemainingUtang = Math\.max\(0, expectedUtang - \(paidAmountByDraftId\[String\(draft\.id\)\] \|\| 0\)\)/, 'Final settlement must validate supplier draft against remaining debt after partial payments');
