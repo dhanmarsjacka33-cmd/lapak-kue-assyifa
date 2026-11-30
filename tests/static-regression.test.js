@@ -100,7 +100,8 @@ has(backend, /const totalTitipanTunai = bayarTitipanHariIni\.filter\(b => String
 has(backend, /const uangDisetor = totalTunai;/, 'Setoran must preserve the actual cash amount entered by the employee');
 has(backend, /!\['Tunai','QRIS','Transfer'\]\.includes\(metode\)/, 'Supplier payments must support Tunai, QRIS and Transfer');
 has(backend, /if\(tunaiDiserahkan<0\)/, 'Admin edits must reject negative cash handovers');
-has(backend, /const tunaiDiserahkan=nt-np/, 'Admin edits must not subtract supplier payment metadata from cash handover');
+has(backend, /const tunaiDiserahkan=nt;/, 'Admin edits must preserve actual cash and not subtract operating expenses again');
+has(backend, /ns-totalTitipanDibayar-\(nt\+nq\+ntr\+np\)/, 'Admin-edited setoran variance must include supplier payments and operating expenses');
 has(backend, /const uangDisetor = totalTunai;/, 'Employee cash handover must not deduct operating expenses a second time');
 has(backend, /const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Main cash must receive net profit after supplier payments and operating expenses');
 has(approveCode, /totalSistem/, 'Setoran approval must use gross system sales as the sales basis');
