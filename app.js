@@ -871,6 +871,7 @@ function tabLaporan() {
       <div class="kpi"><div class="kpi-label">Profit Bersih</div><div class="kpi-value text-blue" style="font-size:13px">${fmtRp(L.ringkasan.totalProfitBersih)}</div></div>
       <div class="kpi"><div class="kpi-label">Qty</div><div class="kpi-value text-amber">${L.ringkasan.totalQty}</div></div>
     </div>
+    ${Number(L.ringkasan.pendingSetoranCount || 0) > 0 ? `<div class="card" style="border-left:3px solid var(--warning,#d99b25)"><div class="card-title">Menunggu Persetujuan</div><div class="text-sm">${L.ringkasan.pendingSetoranCount} setoran belum disetujui · Omzet sementara ${fmtRp(L.ringkasan.pendingOmzet || 0)} · Pengeluaran ${fmtRp(L.ringkasan.pendingPengeluaran || 0)}</div><div class="text-xs text-gray mt-1">Tidak termasuk dalam angka omzet dan profit final di atas.</div></div>` : ''}
     <div class="card">
       <div class="card-title">Top 10 Item</div>
       ${!L.topItems.length ? '<p class="text-xs text-gray">Belum ada data.</p>' :
@@ -930,6 +931,9 @@ function tabAnalytics() {
   const maxHour = Math.max(...A.perJam.map(h => h.omzet), 1);
   let html = `<div class="analytics-hero"><div class="hero-label">Total Omzet (${range} hari)</div><div class="hero-value">${fmtRp(A.ringkasan.totalOmzet)}</div><div class="hero-sub">Profit Bersih: ${fmtRp(A.ringkasan.totalProfitBersih ?? A.ringkasan.totalProfit)} · Profit Kotor: ${fmtRp(A.ringkasan.totalProfitKotor ?? A.ringkasan.totalProfit)} · ${A.ringkasan.totalQty} pcs</div></div>
     <div class="range-selector">${[7,14,30,90].map(r => `<button class="range-btn ${range === r ? 'active' : ''}" data-act="analytics-range" data-range="${r}">${r}h</button>`).join('')}</div>`;
+  if (Number(A.ringkasan.pendingSetoranCount || 0) > 0) {
+    html += `<div class="card" style="border-left:3px solid var(--warning,#d99b25)"><div class="card-title">Menunggu Persetujuan</div><div class="text-sm">${A.ringkasan.pendingSetoranCount} setoran belum disetujui · Omzet sementara ${fmtRp(A.ringkasan.pendingOmzet || 0)}</div><div class="text-xs text-gray mt-1">Tidak termasuk dalam omzet dan profit final Analytics.</div></div>`;
+  }
   if (A.insights.length) {
     html += `<h3 class="card-title">${ico('zap')} Insight</h3>`;
     html += A.insights.map((ins, i) => `<div class="insight-card insight-${ins.type}" style="animation-delay:${i*0.08}s">${ico(ins.type === 'success' ? 'trending-up' : ins.type === 'warn' ? 'trending-down' : 'info', 'ico')}<div class="insight-text">${esc(ins.text)}</div></div>`).join('');
