@@ -1064,7 +1064,7 @@ function buildLaporanForRange(dari, sampai, lapakId) {
       const x = perHari[tanggal];
       return { tanggal:x.tanggal, omzet:x.omzet, hpp:x.hpp, profit:x.profit - x.pengeluaran, profitKotor:x.profit, pengeluaran:x.pengeluaran };
     }),
-    ringkasan: { totalOmzet: itemArr.reduce((s, x) => s + x.omzet, 0), totalProfit: itemArr.reduce((s, x) => s + x.profit, 0), totalQty: itemArr.reduce((s, x) => s + x.qtyLaku, 0), totalSetoran: setoran.length, totalPembelianSusulan: pembelianSusulan.reduce((s,k)=>s+(Number(k.utang)||0),0), utangPembelianSusulan: pembelianSusulan.filter(k=>k.status==='Pending').reduce((s,k)=>s+(Number(k.utang)||0),0), dibayarPembelianSusulan: pembelianSusulan.filter(k=>k.status==='Bayar').reduce((s,k)=>s+(Number(k.utang)||0),0) },
+    ringkasan: { totalOmzet: itemArr.reduce((s, x) => s + x.omzet, 0), totalProfit: itemArr.reduce((s, x) => s + x.profit, 0), totalProfitKotor: itemArr.reduce((s, x) => s + x.profit, 0), totalProfitBersih: Object.values(perHari).reduce((s, x) => s + x.profit - x.pengeluaran, 0), totalPengeluaran: Object.values(perHari).reduce((s, x) => s + x.pengeluaran, 0), totalQty: itemArr.reduce((s, x) => s + x.qtyLaku, 0), totalSetoran: setoran.length, totalPembelianSusulan: pembelianSusulan.reduce((s,k)=>s+(Number(k.utang)||0),0), utangPembelianSusulan: pembelianSusulan.filter(k=>k.status==='Pending').reduce((s,k)=>s+(Number(k.utang)||0),0), dibayarPembelianSusulan: pembelianSusulan.filter(k=>k.status==='Bayar').reduce((s,k)=>s+(Number(k.utang)||0),0) },
     perItem: itemArr, topItems: itemArr.slice(0, 10), bottomItems: itemArr.slice(-10).reverse(),
     perSupplier: Object.values(perSupplier).map(s => ({ supplierId:s.supplierId, nama:s.nama, qtyLaku:s.qtyLaku, omzet:s.omzet, profit:s.profit, itemCount: Object.keys(s.itemCount).length, margin: s.omzet > 0 ? (s.profit / s.omzet * 100) : 0 })).sort((a, b) => b.profit - a.profit),
     pembelianSusulanPerSupplier: Object.values(susulanBySupplier).sort((a,b)=>b.total-a.total),
@@ -4566,7 +4566,7 @@ function apiGetAnalytics(token, filter) {
   for (let i = range - 1; i >= 0; i--) {
     const d = new Date(Date.now() - i * 86400000);
     const ds = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-    dailyMap[ds] = { tanggal: ds, omzet: 0, profit: 0, qty: 0, setoran: 0 };
+    dailyMap[ds] = { tanggal: ds, omzet: 0, profit: 0, profitKotor: 0, pengeluaran: 0, qty: 0, setoran: 0 };
   }
   const perLapak = {};
   const perKaryawan = {};
@@ -4593,8 +4593,9 @@ function apiGetAnalytics(token, filter) {
   });
   setoran.forEach(s => {
     const tgl = formatDate(s.tanggal);
-    if (dailyMap[tgl]) dailyMap[tgl].setoran++;
+    if (dailyMap[tgl]) { dailyMap[tgl].setoran++; dailyMap[tgl].pengeluaran += Number(s.pengeluaran) || 0; }
     const lapakId = String(s.lapakId);
+    if (perLapak[lapakId]) perLapak[lapakId].profit -= Number(s.pengeluaran) || 0;
     if (perLapak[lapakId]) perLapak[lapakId].setoranCount++;
     const userId = String(s.userId);
     if (perKaryawan[userId]) perKaryawan[userId].setoranCount++;
@@ -4602,6 +4603,7 @@ function apiGetAnalytics(token, filter) {
     if (approvedAt instanceof Date) perJam[approvedAt.getHours()] += (Number(s.totalSistem) || 0);
   });
   const dailyArr = Object.values(dailyMap);
+  dailyArr.forEach(d => { d.profitKotor = d.profit; d.profit -= d.pengeluaran; });
   const last7 = dailyArr.slice(-7);
   const avgOmzet = last7.length ? last7.reduce((a, b) => a + b.omzet, 0) / last7.length : 0;
   const avgProfit = last7.length ? last7.reduce((a, b) => a + b.profit, 0) / last7.length : 0;
@@ -4623,7 +4625,7 @@ function apiGetAnalytics(token, filter) {
       else if (diff < -5) insights.push({ type: 'warn', text: 'Omzet 3 hari terakhir turun ' + Math.abs(diff).toFixed(1) + '%' });
     }
   }
-  return { range, periode: { dari: formatDate(startDate), sampai: formatDate(endDate) }, daily: dailyArr, forecast, perLapak: Object.values(perLapak).sort((a, b) => b.omzet - a.omzet), perKaryawan: Object.values(perKaryawan).sort((a, b) => b.omzet - a.omzet).map(k => ({ ...k, avgOmzet: k.setoranCount > 0 ? Math.round(k.omzet / k.setoranCount) : 0 })), perKategori: Object.values(perKategori).sort((a, b) => b.omzet - a.omzet), perJam: perJam.map((v, i) => ({ jam: i, omzet: v })), peakHour, ringkasan: { totalOmzet: dailyArr.reduce((a, b) => a + b.omzet, 0), totalProfit: dailyArr.reduce((a, b) => a + b.profit, 0), totalQty: dailyArr.reduce((a, b) => a + b.qty, 0), avgOmzet: Math.round(avgOmzet), avgProfit: Math.round(avgProfit) }, insights };
+  return { range, periode: { dari: formatDate(startDate), sampai: formatDate(endDate) }, daily: dailyArr, forecast, perLapak: Object.values(perLapak).sort((a, b) => b.omzet - a.omzet), perKaryawan: Object.values(perKaryawan).sort((a, b) => b.omzet - a.omzet).map(k => ({ ...k, avgOmzet: k.setoranCount > 0 ? Math.round(k.omzet / k.setoranCount) : 0 })), perKategori: Object.values(perKategori).sort((a, b) => b.omzet - a.omzet), perJam: perJam.map((v, i) => ({ jam: i, omzet: v })), peakHour, ringkasan: { totalOmzet: dailyArr.reduce((a, b) => a + b.omzet, 0), totalProfit: dailyArr.reduce((a, b) => a + b.profit, 0), totalProfitBersih: dailyArr.reduce((a, b) => a + b.profit, 0), totalProfitKotor: dailyArr.reduce((a, b) => a + b.profitKotor, 0), totalPengeluaran: dailyArr.reduce((a, b) => a + b.pengeluaran, 0), totalQty: dailyArr.reduce((a, b) => a + b.qty, 0), avgOmzet: Math.round(avgOmzet), avgProfit: Math.round(avgProfit) }, insights };
 }
 
 function apiGetAnalisisPerforma(token, payload) {

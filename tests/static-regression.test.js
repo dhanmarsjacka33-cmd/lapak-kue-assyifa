@@ -357,3 +357,12 @@ has(cancelApi, /if \(setoranId\) return \{ success: false, message: 'Sudah masuk
 has(frontend, /Pembayaran supplier \(termasuk tagihan sebelumnya\)/, 'Admin settlement must disclose that supplier payments may relate to earlier invoices');
 has(backend, /keterangan:'Penerimaan bersih setoran '\+lapakId/, 'Main cash ledger must describe the approval inflow as net settlement proceeds, not daily profit');
 has(backend, /kategori:'Setoran Lapak Bersih'/, 'Main cash must classify the net settlement inflow explicitly');
+
+
+// Profit definitions: reports and analytics must distinguish gross from net profit.
+has(backend, /totalProfitKotor:[\s\S]*?totalProfitBersih:[\s\S]*?totalPengeluaran:/, 'Report summary must expose gross profit, net profit, and operating expenses separately');
+has(backend, /dailyMap\[tgl\]\.pengeluaran \+= Number\(s\.pengeluaran\) \|\| 0/, 'Analytics daily totals must include operating expenses');
+has(backend, /d\.profitKotor = d\.profit; d\.profit -= d\.pengeluaran/, 'Analytics daily profit must subtract operating expenses from gross profit');
+has(backend, /perLapak\[lapakId\]\.profit -= Number\(s\.pengeluaran\)/, 'Outlet analytics profit must be net of operating expenses');
+has(frontend, /Profit Bersih/, 'Analytics and report UI must explicitly label net profit');
+has(frontend, /Profit Kotor/, 'Report UI must explicitly label gross profit');

@@ -866,7 +866,9 @@ function tabLaporan() {
     </div>
     <div class="grid-3 mb-3">
       <div class="kpi"><div class="kpi-label">Omzet</div><div class="kpi-value text-green" style="font-size:13px">${fmtRp(L.ringkasan.totalOmzet)}</div></div>
-      <div class="kpi"><div class="kpi-label">Profit</div><div class="kpi-value text-blue" style="font-size:13px">${fmtRp(L.ringkasan.totalProfit)}</div></div>
+      <div class="kpi"><div class="kpi-label">Profit Kotor</div><div class="kpi-value text-blue" style="font-size:13px">${fmtRp(L.ringkasan.totalProfitKotor || L.ringkasan.totalProfit)}</div></div>
+      <div class="kpi"><div class="kpi-label">Pengeluaran</div><div class="kpi-value text-amber" style="font-size:13px">${fmtRp(L.ringkasan.totalPengeluaran)}</div></div>
+      <div class="kpi"><div class="kpi-label">Profit Bersih</div><div class="kpi-value text-blue" style="font-size:13px">${fmtRp(L.ringkasan.totalProfitBersih)}</div></div>
       <div class="kpi"><div class="kpi-label">Qty</div><div class="kpi-value text-amber">${L.ringkasan.totalQty}</div></div>
     </div>
     <div class="card">
@@ -926,7 +928,7 @@ function tabAnalytics() {
   const maxDaily = A.daily.length ? Math.max(...A.daily.map(d => d.omzet), 1) : 1;
   const maxForecast = A.forecast.length ? Math.max(...A.forecast.map(d => d.omzet), 1) : 1;
   const maxHour = Math.max(...A.perJam.map(h => h.omzet), 1);
-  let html = `<div class="analytics-hero"><div class="hero-label">Total Omzet (${range} hari)</div><div class="hero-value">${fmtRp(A.ringkasan.totalOmzet)}</div><div class="hero-sub">Profit: ${fmtRp(A.ringkasan.totalProfit)} · ${A.ringkasan.totalQty} pcs</div></div>
+  let html = `<div class="analytics-hero"><div class="hero-label">Total Omzet (${range} hari)</div><div class="hero-value">${fmtRp(A.ringkasan.totalOmzet)}</div><div class="hero-sub">Profit Bersih: ${fmtRp(A.ringkasan.totalProfitBersih ?? A.ringkasan.totalProfit)} · Profit Kotor: ${fmtRp(A.ringkasan.totalProfitKotor ?? A.ringkasan.totalProfit)} · ${A.ringkasan.totalQty} pcs</div></div>
     <div class="range-selector">${[7,14,30,90].map(r => `<button class="range-btn ${range === r ? 'active' : ''}" data-act="analytics-range" data-range="${r}">${r}h</button>`).join('')}</div>`;
   if (A.insights.length) {
     html += `<h3 class="card-title">${ico('zap')} Insight</h3>`;
