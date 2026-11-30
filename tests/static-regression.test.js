@@ -228,7 +228,7 @@ has(backend, /const paidAmountByDraftId = \{\}/, 'Final settlement must reconcil
 has(backend, /if\(old && paidIds\[old\.id\]\) \{[\s\S]*?Jangan mengembalikan utang ke nilai awal/, 'Re-saving a partially paid draft must preserve its remaining balance');
 has(backend, /const dropMap = \{\}/, 'Supplier report must recover received stock for a draft not yet linked to a daily settlement');
 has(backend, /qtySisa = hasDetail \? \(Number\(detail\.qtySisa\) \|\| 0\) : Math\.max\(0, qtyDrop - \(Number\(k\.qtyLaku\) \|\| 0\)\)/, 'Unsubmitted supplier report must show the correct remaining stock');
-has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
+has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
 has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
