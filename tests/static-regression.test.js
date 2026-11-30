@@ -291,3 +291,10 @@ has(frontend, /Konfirmasi Pembayaran Supplier/, 'Supplier payment must have an e
 has(frontend, /seluruh tagihan berstatus belum dibayar milik supplier ini, dari semua lapak/, 'Payment confirmation must disclose that all pending supplier invoices across outlets are paid together');
 has(frontend, /Konfirmasi '\s*\+ fmtRp\(detail\.total\)/, 'Payment confirmation must display the payable total');
 has(frontend, /S\.riwayatBayarSupplier = await api\('getRiwayatBayarSupplier'/, 'Successful supplier payment must refresh payment history');
+has(frontend, /function showDetailRiwayatBayarSupplier\\(historyKey\\)/, 'Supplier payment history must open an individual payment detail');
+has(frontend, /data-act="detail-riwayat-bayar-supplier"/, 'Supplier payment history rows must expose a detail action');
+has(frontend, /item\\.detailAvailable/, 'Supplier history UI must disclose when legacy invoice linkage is unavailable');
+has(frontend, /Rincian tagihan tidak tersedia untuk catatan pembayaran lama/, 'Legacy payments without a payment ID must not have guessed invoice details');
+has(backend, /historyKey: key[\\s\\S]*?detailAvailable: !!kasId, items: \\[\\]/, 'Supplier history API must return payment identity and safe detail availability');
+has(backend, /if \\(kasId\\) entry\\.items\\.push/, 'Supplier payment details must only include invoices linked by the exact kasId');
+has(backend, /lapakNama: lapakMap\\[k\\.lapakId\\]/, 'Supplier payment detail must include the outlet name for each settled invoice');
