@@ -832,7 +832,7 @@ function tabSetoran() {
     }
     if (pageRejected.length) {
       html += `<h4 class="text-sm text-red mb-2 mt-3">Ditolak (${rejected.length})</h4>`;
-      html += pageRejected.map(s => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(s.lapakId)} · ${esc(s.tanggal)}</div><div class="list-item-sub">${fmtRp(s.totalSistem)}${s.locked ? ' · 🔒' : ''}</div></div><div class="list-item-actions"><span class="badge badge-danger">Ditolak</span><button class="action-btn action-info" data-act="detail-setoran" data-id="${esc(s.id)}" title="Lihat alasan dan detail">${ico('eye','ico-sm')}</button></div></div>`).join('');
+      html += pageRejected.map(s => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(s.lapakId)} · ${esc(s.tanggal)}</div><div class="list-item-sub">${fmtRp(s.totalSistem)}${s.locked ? ' · 🔒' : ''}</div></div><div class="list-item-actions"><span class="badge badge-danger">Ditolak</span><button class="action-btn action-info" data-act="detail-setoran" data-id="${esc(s.id)}" title="Lihat alasan dan detail">${ico('eye','ico-sm')}</button>${!s.locked ? '<button class="action-btn action-edit" data-act="edit-setoran" data-id="' + esc(s.id) + '" title="Koreksi angka">✎</button><button class="action-btn action-edit" data-act="reopen-rejected-setoran" data-id="' + esc(s.id) + '" title="Ajukan ulang untuk diperiksa">↻</button>' : ''}</div></div>`).join('');
     }
     html += paginationFooter(p, 'setoran-page');
   }
@@ -1607,6 +1607,7 @@ function handleClick(e) {
   if (a === 'apply-setoran-filter') return applySetoranFilter();
   if (a === 'approve') return doApprove(id);
   if (a === 'reject') return doReject(id);
+  if (a === 'reopen-rejected-setoran') return reopenRejectedSetoran(id);
   if (a === 'detail-setoran') return showSetoranDetail(id);
   if (a === 'add-pembelian-susulan') return formPembelianSusulan(id);
   if (a === 'edit-setoran') return formEditSetoran(id);
@@ -2636,6 +2637,21 @@ async function doReject(id) {
     toast('Setoran ditolak.', 'info');
     MEM.clear('setoran');
   } catch (e) { if (s) s.status = oldStatus; toast(e.message, 'error'); }
+  finally { hideLoader(); render(); }
+}
+async function reopenRejectedSetoran(id) {
+  const ok = await confirmDlg('Ajukan ulang laporan yang ditolak?', 'Status kembali Menunggu Pemeriksaan. Data item terjual, stok, dan tagihan supplier tidak dibuat ulang. Koreksi angka tunai/QRIS/transfer/pengeluaran dapat dilakukan lewat tombol Edit terlebih dahulu.', 'Ajukan Ulang');
+  if (!ok) return;
+  showLoader();
+  try {
+    const r = await api('reopenRejectedSetoran', { token:S.token, id });
+    toast(r.message, r.success ? 'success' : 'error');
+    if (r.success) {
+      MEM.clear('setoran');
+      S.setoran = await api('getSetoranList', { token:S.token, filter:S._setoranFilter || {} });
+      S.dash = await api('getAdminDashboard', { token:S.token });
+    }
+  } catch (e) { toast(e.message, 'error'); }
   finally { hideLoader(); render(); }
 }
 async function formPembelianSusulan(setoranId) {
