@@ -401,7 +401,7 @@ has(app, /if \(a === 'submit-rekap'\) \{ e\.preventDefault\(\); return doSubmitR
 has(app, /Data kue lapak belum siap\. Muat ulang halaman lalu coba kembali\./, 'Daily report must explain missing data instead of silently doing nothing');
 has(app, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Daily report confirmation must not require supplier payment');
 const distribusiApiStart = backend.indexOf('function apiGetDistribusiHariIni(');
-const distribusiApiEnd = backend.indexOf('\\nfunction ', distribusiApiStart + 10);
+const distribusiApiEnd = backend.indexOf('\nfunction ', distribusiApiStart + 10);
 const distribusiApi = backend.slice(distribusiApiStart, distribusiApiEnd < 0 ? undefined : distribusiApiEnd);
 has(distribusiApi, /getSheetData\('Distribusi'\)\.filter/, 'Consignment cakes must remain in their original daily distribution list after invoice creation');
 assert.doesNotMatch(distribusiApi, /getSheetData\('Konsinyasi'\)|status.*Pending|status.*Bayar/, 'Daily distribution must not hide cakes based on supplier invoice status');
