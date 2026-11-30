@@ -252,3 +252,9 @@ for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-
 has(frontend, /Ringkasan Hari Ini[\\s\\S]*?Perlu Perhatian[\\s\\S]*?Akses Cepat[\\s\\S]*?Kas Terbaru/, 'Admin home must show a clear follow-up panel and concise sections');
 has(frontend, /data-tab="konsinyasi"/, 'Admin home must provide a direct route to supplier obligations');
 has(frontend, /recentKas\.slice\(0, 5\)/, 'Admin home must limit recent cash activity to five entries');
+
+\n// Admin setoran clarity: pending actions and historical outcomes are visibly separated.
+has(frontend, /Menunggu Pemeriksaan[\\s\\S]*?Tolak Setoran[\\s\\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
+has(frontend, /Diterima \\(\$\\{approved\\.length\\}\\)/, 'Accepted settlements must have a dedicated history group');
+has(frontend, /Ditolak \\(\$\\{rejected\\.length\\}\\)/, 'Rejected settlements must have a dedicated history group');
+has(frontend, /data-act="detail-setoran"[\\s\\S]*?Lihat alasan dan detail/, 'Rejected settlement history must provide access to its details');
