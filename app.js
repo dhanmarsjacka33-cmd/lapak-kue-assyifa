@@ -1383,6 +1383,10 @@ function tabPesananPelanggan() {
   const f = S._pesananFilter || {};
   const list = S.pesananPelanggan || [];
   const showDone = f.showDone === true;
+  const countDipesan = list.filter(x => x.status === 'Dipesan').length;
+  const countSiap = list.filter(x => x.status === 'Siap').length;
+  const countSelesai = list.filter(x => x.status === 'Selesai').length;
+  const countBatal = list.filter(x => x.status === 'Batal').length;
   const filtered = list.filter(p => showDone ? true : (p.status !== 'Selesai' && p.status !== 'Batal'));
   const p = paginate(filtered, S._pagePesanan);
   let html = `<div class="row-between mb-3">
@@ -1394,7 +1398,13 @@ function tabPesananPelanggan() {
     </div>
     <div class="card">
       <div class="form-grid"><div class="field"><label>Dari Tanggal</label><input type="date" data-pes-filter-dari value="${f.dari || ''}" class="input field-sm"></div><div class="field"><label>Sampai</label><input type="date" data-pes-filter-sampai value="${f.sampai || ''}" class="input field-sm"></div></div>
-      <div class="row" style="gap:6px"><button class="btn btn-primary btn-block btn-sm" data-act="apply-pesanan-filter">Terapkan</button><button class="btn ${showDone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="toggle-pesanan-done" data-show="${showDone ? '0' : '1'}" style="flex:0 0 auto">${showDone ? '✓ Selesai' : 'Semua'}</button>${f.dari || f.sampai ? `<button class="btn btn-ghost btn-sm" data-act="clear-pesanan-filter" style="flex:0 0 auto">${ico('x','ico-sm')}</button>` : ''}</div>
+      <div class="row" style="gap:6px"><button class="btn btn-primary btn-block btn-sm" data-act="apply-pesanan-filter">Terapkan</button><button class="btn ${showDone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="toggle-pesanan-done" data-show="${showDone ? '0' : '1'}" style="flex:0 0 auto">${showDone ? 'Sembunyikan Riwayat' : 'Tampilkan Riwayat'}</button>${f.dari || f.sampai ? `<button class="btn btn-ghost btn-sm" data-act="clear-pesanan-filter" style="flex:0 0 auto">${ico('x','ico-sm')}</button>` : ''}</div>
+    </div>`;
+  html += `<div class="row mb-3" style="gap:6px;flex-wrap:wrap">
+      <span class="badge badge-warn">Dipesan: ${countDipesan}</span>
+      <span class="badge badge-success">Siap: ${countSiap}</span>
+      <span class="badge badge-gray">Selesai: ${countSelesai}</span>
+      <span class="badge badge-danger">Batal: ${countBatal}</span>
     </div>`;
   if (S.pesananPelanggan === null) return html + skeletonList(4);
   if (!filtered.length) {
