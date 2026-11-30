@@ -249,13 +249,13 @@ for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-
 
 
 // Admin home simplification: surface actionable summaries and keep the landing screen concise.
-has(frontend, /Ringkasan Hari Ini[\\s\\S]*?Perlu Perhatian[\\s\\S]*?Akses Cepat[\\s\\S]*?Kas Terbaru/, 'Admin home must show a clear follow-up panel and concise sections');
+has(frontend, /Ringkasan Hari Ini[\s\S]*?Perlu Perhatian[\s\S]*?Akses Cepat[\s\S]*?Kas Terbaru/, 'Admin home must show a clear follow-up panel and concise sections');
 has(frontend, /data-tab="konsinyasi"/, 'Admin home must provide a direct route to supplier obligations');
 has(frontend, /recentKas\.slice\(0, 5\)/, 'Admin home must limit recent cash activity to five entries');
 
 
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
-has(frontend, /Menunggu Pemeriksaan[\\s\\S]*?Tolak Setoran[\\s\\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
+has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
 has(frontend, /pageApproved/, 'Accepted settlements must have a dedicated history group');
 has(frontend, /pageRejected/, 'Rejected settlements must have a dedicated history group');
 has(frontend, /Lihat alasan dan detail/, 'Rejected settlement history must provide access to its details');
