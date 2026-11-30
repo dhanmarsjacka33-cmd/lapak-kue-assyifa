@@ -2012,6 +2012,17 @@ function apiSaveRekapDraft(token, payload) {
     const ix = name => h.indexOf(name);
     const required = ['id','tanggal','supplierId','lapakId','katalogId','qtyLaku','hargaTitip','utang','status','setoranId','catatan'];
     if (required.some(x => ix(x) < 0)) return { success:false, message:'Struktur kolom Konsinyasi tidak sesuai.' };
+    const paidIds = {};
+    getSheetData('BayarTitipanKaryawan').filter(b =>
+      String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active'
+    ).forEach(b => {
+      const raw = String(b.konsinyasiIds || '').trim();
+      if (raw.startsWith('[')) {
+        try { JSON.parse(raw).forEach(x => { if (x && x.id) paidIds[String(x.id)] = true; }); } catch (e) {}
+      } else {
+        raw.split(',').map(x => x.trim()).filter(Boolean).forEach(id => paidIds[id] = true);
+      }
+    });
     const existing = {};
     for (let r=1;r<data.length;r++) {
       const note=String(data[r][ix('catatan')] || '');
@@ -2038,9 +2049,11 @@ function apiSaveRekapDraft(token, payload) {
       if(!sup || String(sup.tipeTransaksi||'BeliPutus')!=='TitipJual') continue;
       const laku=drop-sisa, harga=Number(k.hargaBeli)||0, utang=laku*harga;
       const old=existing[id];
-      if(old && old.status==='Bayar' && old.qty!==laku) return {success:false,message:'Pembayaran untuk '+(k.nama||id)+' sudah dilakukan. Perubahan sisa harus dikoreksi oleh admin.'};
-      if(old) {
-        const row=data[old.row-1];
+      if(old && (old.status==='Bayar' || paidIds[old.id]) && old.qty!==laku) return {success:false,message:'Pembayaran untuk '+(k.nama||id)+' sudah pernah dilakukan. Perubahan sisa harus dikoreksi melalui admin agar riwayat pembayaran dan saldo supplier tetap akurat.'};
+      if(old && paidIds[old.id]) {
+        // Jangan mengembalikan utang ke nilai awal saat draft disiapkan ulang.
+        // Saldo invoice harus tetap memperhitungkan pembayaran sebagian yang sudah tercatat.
+      } else if(old) {
         if(laku<=0) {
           if(old.status==='Pending' || old.status==='Cancelled') {
             updates.push({row:old.row,col:ix('qtyLaku')+1,value:0},{row:old.row,col:ix('utang')+1,value:0});
@@ -2394,6 +2407,10 @@ function apiGetTitipanKaryawan(token) {
   (getSheetData('SetoranDetail') || []).forEach(d => {
     detailMap[String(d.setoranId) + '|' + String(d.katalogId)] = d;
   });
+  const dropMap = {};
+  (getSheetData('Distribusi') || []).forEach(d => {
+    dropMap[formatDate(d.tanggal) + '|' + String(d.lapakId) + '|' + String(d.katalogId)] = Number(d.qtyDrop) || 0;
+  });
 
   const grouped = {};
   konsinyasiRows.forEach(k => {
@@ -2415,17 +2432,23 @@ function apiGetTitipanKaryawan(token) {
     };
     grouped[sid].total += saldo;
     grouped[sid].count++;
-    const detail = detailMap[String(k.setoranId) + '|' + String(k.katalogId)] || {};
+    const detailKey = String(k.setoranId) + '|' + String(k.katalogId);
+    const detail = detailMap[detailKey] || {};
+    const hasDetail = Object.prototype.hasOwnProperty.call(detailMap, detailKey);
+    const dropKey = formatDate(k.tanggal) + '|' + String(k.lapakId) + '|' + String(k.katalogId);
+    const qtyDrop = hasDetail ? (Number(detail.qtyDrop) || 0) : (Number(dropMap[dropKey]) || (Number(k.qtyLaku) || 0));
+    const qtySisa = hasDetail ? (Number(detail.qtySisa) || 0) : Math.max(0, qtyDrop - (Number(k.qtyLaku) || 0));
     grouped[sid].items.push({
       id: k.id,
       tanggal: formatDate(k.tanggal),
       nama: katMap[String(k.katalogId)] || k.katalogId,
       qtyLaku: Number(k.qtyLaku) || 0,
-      qtyDrop: Number(detail.qtyDrop) || (Number(k.qtyLaku) || 0),
-      qtySisa: Number(detail.qtySisa) || 0,
+      qtyDrop,
+      qtySisa,
       hargaTitip: Number(k.hargaTitip) || 0,
       utang: saldo,
-      canAdjust: !paidIds[id] && !String(k.setoranId || '')
+      // Draft sebelum setoran final dikoreksi dari form rekap utama, bukan dari modal bayar.
+      canAdjust: !paidIds[id] && !String(k.setoranId || '') && !String(k.catatan || '').startsWith('DRAFT_REKAP|')
     });
   });
   const pending = Object.values(grouped).sort((a, b) => b.total - a.total);
