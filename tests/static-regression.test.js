@@ -285,6 +285,19 @@ has(frontend, /data-tab="konsinyasi"/, 'Admin home must provide a direct route t
 has(frontend, /recentKas\.slice\(0, 5\)/, 'Admin home must limit recent cash activity to five entries');
 
 
+has(backend, /reopenRejectedSetoran: p => apiReopenRejectedSetoran\(p\.token, p\.id\)/, 'Rejected setoran must expose an admin-only reopen route');
+has(backend, /function apiReopenRejectedSetoran\(token, idSetoran\)/, 'Rejected setoran reopen API must exist');
+has(backend, /String\(data\[i\]\[iStatus\]\) !== 'rejected'/, 'Only rejected setoran may be reopened');
+has(backend, /linkedPayments\.length/, 'Reopening must not disrupt supplier payments already carried forward');
+has(backend, /Rincian penjualan, stok, dan tagihan supplier tetap memakai data semula/, 'Reopening must preserve existing sale, stock, and supplier invoice records');
+has(frontend, /reopen-rejected-setoran/, 'Rejected setoran history must offer a safe re-review action');
+has(frontend, /async function reopenRejectedSetoran\(id\)/, 'Admin must confirm before reopening a rejected setoran');
+has(frontend, /Koreksi angka/, 'Rejected setoran history must allow correction of settlement figures');
+has(indexHtml, /app\.js\?v=8\.8/, 'Main app must request the rejected-setoran correction UI version');
+has(testingHtml, /app\.js\?v=8\.8/, 'Testing page must request the rejected-setoran correction UI version');
+has(serviceWorker, /kueassyifa-v27/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
+has(serviceWorker, /app\.js\?v=8\.8/, 'Service worker must preload the rejected-setoran correction UI version');
+
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
 has(frontend, /pageApproved/, 'Accepted settlements must have a dedicated history group');
