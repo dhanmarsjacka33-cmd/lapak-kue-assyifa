@@ -98,7 +98,7 @@ has(backend, /const sampai = filter\.sampai \? new Date\(filter\.sampai \+ 'T00:
 has(backend, /perHari: Object\.keys\(perHari\)\.sort\(\)\.map/, 'Reports must expose exact daily sales, cost, and operating expense totals');
 has(backend, /perHari\[tanggalSetoran\]\.profit \+= profit/, 'Daily profit must be calculated from each sold item and its actual cost price');
 has(frontend, /\(laporan\.perHari \|\| \[\]\)\.forEach/, 'Profit dashboard must use exact daily profit data from the report');
-lacks(frontend, /avgMargin/, 'Profit dashboard must not estimate each day using the whole-period average margin');
+assert.doesNotMatch(frontend, /avgMargin/, 'Profit dashboard must not estimate each day using the whole-period average margin');
 
 
 const mapperStart = backend.indexOf('function mapSetoran(');
