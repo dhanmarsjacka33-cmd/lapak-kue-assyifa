@@ -234,11 +234,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=8\.6/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=8\.6/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=8\.6" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v25/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=8\.6/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=8\.7/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=8\.7/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=8\.7" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v26/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=8\.7/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -393,3 +393,16 @@ has(analyticsCodePending, /pendingSetoranCount: setoranPending\.length, pendingO
 has(frontend, /Menunggu Persetujuan/, 'Laporan and Analytics must visibly separate pending setoran from finalized totals');
 has(frontend, /Tidak termasuk dalam angka omzet dan profit final/, 'Laporan must explain pending setoran are excluded from final financial totals');
 has(frontend, /Tidak termasuk dalam omzet dan profit final Analytics/, 'Analytics must explain pending setoran are excluded from final financial totals');
+
+
+// Releasing a new frontend must invalidate both HTML and service-worker caches.
+has(app, /type="button" class="btn btn-primary btn-block btn-lg[^"]*" data-act="submit-rekap"/, 'Daily report button must not accidentally submit a surrounding form');
+has(app, /if \(a === 'submit-rekap'\) \{ e\.preventDefault\(\); return doSubmitRekap\(\); \}/, 'Daily report click must be handled explicitly');
+has(app, /Data kue lapak belum siap\. Muat ulang halaman lalu coba kembali\./, 'Daily report must explain missing data instead of silently doing nothing');
+has(app, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Daily report confirmation must not require supplier payment');
+const distribusiApiStart = backend.indexOf('function apiGetDistribusiHariIni(');
+const distribusiApiEnd = backend.indexOf('\\nfunction ', distribusiApiStart + 10);
+const distribusiApi = backend.slice(distribusiApiStart, distribusiApiEnd < 0 ? undefined : distribusiApiEnd);
+has(distribusiApi, /getSheetData\('Distribusi'\)\.filter/, 'Consignment cakes must remain in their original daily distribution list after invoice creation');
+assert.doesNotMatch(distribusiApi, /getSheetData\('Konsinyasi'\)|status.*Pending|status.*Bayar/, 'Daily distribution must not hide cakes based on supplier invoice status');
+has(app, /\$\{d\.distribusi\.map\(it =>/, 'Daily recap must render the complete original distribution list, including invoiced consignment cakes');
