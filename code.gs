@@ -2962,12 +2962,16 @@ function apiEditSetoran(token, idSetoran, updates) {
         });
         const it=h.indexOf('totalTunai'), iq=h.indexOf('totalQris'), itr=h.indexOf('totalTransfer'), is=h.indexOf('totalSistem'), ip=h.indexOf('pengeluaran'), ie=h.indexOf('expectedSetoran'), iu=h.indexOf('uangDisetor'), il=h.indexOf('selisih');
         const nt=Number(sheet.getRange(row,it+1).getValue())||0, nq=Number(sheet.getRange(row,iq+1).getValue())||0, ntr=itr>=0?Number(sheet.getRange(row,itr+1).getValue())||0:0, ns=Number(sheet.getRange(row,is+1).getValue())||0, np=Number(sheet.getRange(row,ip+1).getValue())||0;
-        // Pembayaran supplier hanya metadata; setoran tidak dipotong ulang.
-        const tunaiDiserahkan=nt-np;
-        if(tunaiDiserahkan<0) throw new Error('Pengeluaran operasional melebihi penerimaan tunai.');
-        if(ie>=0) journalSetValue(journal,sheet,row,ie+1,tunaiDiserahkan+nq+ntr);
-        if(iu>=0) journalSetValue(journal,sheet,row,iu+1,tunaiDiserahkan);
-        journalSetValue(journal,sheet,row,il+1,ns-(nt+nq+ntr));
+        // Angka tunai adalah uang aktual yang dipegang karyawan.
+        // Pengeluaran ditambahkan dalam rekonsiliasi, bukan dipotong lagi dari tunai.
+        const tunaiDiserahkan=nt;
+        const pembayaranSupplier = getSheetData('BayarTitipanKaryawan').filter(b =>
+          String(b.setoranId) === String(idSetoran) && String(b.status || 'Active') === 'Active'
+        );
+        const totalTitipanDibayar = pembayaranSupplier.reduce((sum,b) => sum + (Number(b.totalBayar) || 0), 0);
+        if(ie>=0) journalSetValue(journal,sheet,row,ie+1,nt+nq+ntr);
+        if(iu>=0) journalSetValue(journal,sheet,row,iu+1,nt);
+        journalSetValue(journal,sheet,row,il+1,ns-totalTitipanDibayar-(nt+nq+ntr+np));
         if(iEdit>=0){const prev=sheet.getRange(row,iEdit+1).getValue(), entry=formatDateTime(new Date())+' by '+sess.username+': '+JSON.stringify(changes);journalSetValue(journal,sheet,row,iEdit+1,(prev?prev+' || ':'')+entry);}
       } catch(writeError) {
         try{rollbackWriteJournal(journal);}catch(rollbackError){console.error('Gagal rollback edit setoran:',rollbackError.message);return{success:false,message:'Edit setoran gagal dan pemulihan otomatis tidak sepenuhnya berhasil. Hentikan proses dan minta admin memeriksa data. Detail: '+writeError.message+' | '+rollbackError.message};}
