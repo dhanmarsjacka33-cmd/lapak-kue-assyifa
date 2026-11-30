@@ -1,18 +1,17 @@
 # Panduan deployment produksi Lapak Kue Assyifa
 
-Workflow produksi tersedia di `.github/workflows/production-deploy.yml`. Workflow **tidak berjalan saat merge/push**. Workflow hanya dapat dijalankan manual dari GitHub Actions dan menunggu persetujuan environment `production`.
+Workflow produksi tersedia di `.github/workflows/production-deploy.yml`. Workflow **tidak berjalan saat merge/push**. Workflow hanya dapat dijalankan manual dari GitHub Actions. Frontend dan backend memiliki gerbang persetujuan masing-masing.
 
 ## 1. Pengaturan wajib sebelum penggunaan pertama
 
 ### A. Buat gerbang persetujuan produksi
 
 1. Buka repository → **Settings → Environments**.
-2. Buat environment bernama tepat `production`.
-3. Aktifkan **Required reviewers** dan pilih akun pemilik yang akan menyetujui deployment.
-4. Aktifkan **Prevent self-review** bila tersedia.
-5. Simpan pengaturan.
+2. Pastikan environment `github-pages` tersedia (biasanya dibuat saat Pages pertama kali dideploy). Aktifkan **Required reviewers** dan pilih akun pemilik.
+3. Buat environment bernama tepat `production`. Aktifkan **Required reviewers** dan pilih akun pemilik. Aktifkan **Prevent self-review** bila tersedia.
+4. Simpan pengaturan.
 
-PENTING: workflow memakai environment ini sebagai gerbang. Jangan menjalankan workflow sebelum Required reviewers sudah aktif. Tanpa aturan reviewer, GitHub dapat melewati jeda persetujuan.
+PENTING: frontend menunggu persetujuan environment `github-pages`; backend menunggu persetujuan environment `production`. Atur reviewer pada keduanya sebelum menjalankan workflow. Tanpa aturan reviewer, GitHub dapat melewati jeda persetujuan.
 
 ### B. Atur GitHub Pages
 
@@ -40,8 +39,9 @@ Jangan menaruh nilai secret di repository, issue, PR, atau chat. Jangan memakai 
    - `deploy_frontend = true` untuk memperbarui GitHub Pages.
    - `deploy_gas = false` secara default. Ubah ke `true` hanya bila perubahan backend memang sudah ditinjau dan disetujui.
 4. Jalankan workflow. Pemeriksaan sintaks dan regression test dilakukan lebih dahulu.
-5. Job **Wait for production approval** akan menunggu reviewer environment `production`.
-6. Reviewer memeriksa run dan menekan **Approve and deploy**. Baru setelah disetujui, job deploy yang dipilih berjalan.
+5. Jika frontend dipilih, job menunggu persetujuan reviewer environment `github-pages`.
+6. Jika GAS dipilih, job menunggu persetujuan reviewer environment `production`.
+7. Reviewer memeriksa run dan menekan **Approve and deploy** pada target yang dipilih. Baru setelah disetujui, target tersebut diterapkan.
 
 Frontend dan backend dipisahkan: perubahan frontend PR #68 hanya memerlukan `deploy_frontend=true`; jangan aktifkan deploy GAS untuk PR tersebut.
 
