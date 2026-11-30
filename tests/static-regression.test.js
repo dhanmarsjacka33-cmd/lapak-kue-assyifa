@@ -118,11 +118,11 @@ has(backend, /if \(iTotalSistem < 0 \|\| iPengeluaran < 0\)/, 'Approval must req
 has(backend, /const tunaiDiserahkan=nt;/, 'Admin edits must preserve actual cash and not subtract operating expenses again');
 has(backend, /ns-totalTitipanDibayar-\(nt\+nq\+ntr\+np\)/, 'Admin-edited setoran variance must include supplier payments and operating expenses');
 has(backend, /const uangDisetor = totalTunai;/, 'Employee cash handover must not deduct operating expenses a second time');
-has(backend, /const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Main cash must receive net profit after supplier payments and operating expenses');
+has(backend, /const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Main cash must receive net settlement proceeds after supplier payments and operating expenses');
 
-has(backend, /kategori:'Keuntungan Bersih'/, 'Approval must post net profit as a single cash inflow');
+has(backend, /kategori:'Setoran Lapak Bersih'/, 'Approval must post net settlement cash as a single inflow');
 if (/kategori:'Pembayaran Titipan Supplier'/.test(backend)) throw new Error('Supplier payments must not create main-cash outflow entries');
-has(backend, /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Operating expenses must be deducted in net-profit calculation, not posted as a separate cash movement');
+has(backend, /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Operating expenses must be deducted in net-settlement calculation, not posted as a separate cash movement');
 has(frontend, /data-f="metode"/, 'Supplier payment form must allow choosing the actual payment method');
 has(frontend, /QRIS/, 'Frontend must display QRIS as a payment method');
 has(frontend, /Tunai yang diserahkan karyawan/, 'Frontend must show net cash handed over by employee');
@@ -344,3 +344,9 @@ has(submitApi, /journalSetValue\(journal, bayarSheet, i \+ 1, bSetoran \+ 1, set
 has(titipanApi, /Math\.min\(currentUtang, saldoTerhitung\)/, 'Supplier balance display must not subtract the same payment twice');
 has(cancelApi, /current\+allocationMap\[itemId\]/, 'Cancelling an unlinked payment must restore its allocated amount to the invoice balance');
 has(cancelApi, /if \(setoranId\) return \{ success: false, message: 'Sudah masuk rekap setoran\. Hubungi admin untuk koreksi\.' \}/, 'Payments already included in a settlement must not be cancelled by employees');
+
+
+// Admin settlement view clarifies that supplier payments may settle older invoices.
+has(frontend, /Pembayaran supplier \(termasuk tagihan sebelumnya\)/, 'Admin settlement must disclose that supplier payments may relate to earlier invoices');
+has(backend, /keterangan:'Penerimaan bersih setoran '\+lapakId/, 'Main cash ledger must describe the approval inflow as net settlement proceeds, not daily profit');
+has(backend, /kategori:'Setoran Lapak Bersih'/, 'Main cash must classify the net settlement inflow explicitly');
