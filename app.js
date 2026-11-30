@@ -2148,7 +2148,7 @@ async function doSubmitRekap() {
   let totalLaku = 0;
   d.distribusi.forEach(x => { totalLaku += (x.qtyDrop - (S.rekap[x.katalogId] || 0)) * x.hargaJual; });
   const transfer = parseInt(($('input[name="transfer"]') || {}).value, 10) || 0;
-  const pengeluaranTotal = $('[data-peng-row]').reduce((sum,r) => sum + (parseInt((r.querySelector('[data-peng-nom]') || {}).value,10)||0),0);
+  const pengeluaranTotal = $$('[data-peng-row]').reduce((sum,r) => sum + (parseInt((r.querySelector('[data-peng-nom]') || {}).value,10)||0),0);
   const titipanState = S.titipanKaryawan || {};
   const pembayaranSupplier = (titipanState.sudahBayar || []).filter(x => !x.setoranId).reduce((sum,x) => sum + (Number(x.total)||0),0);
   const tagihanBelumDibayar = (titipanState.pending || []).reduce((sum,x) => sum + (Number(x.total)||0),0);
