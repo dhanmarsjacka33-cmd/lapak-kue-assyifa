@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v8.5 — Detail Riwayat Pembayaran Supplier */
+/* Kue As-Syifa POS v8.7 — Perbaikan Kirim Rekap dan Urutan Titipan */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
@@ -635,12 +635,14 @@ function renderSupplierDraftButtons(d) {
 }
 
 function renderRekapForm(d) {
+  // Semua produk tetap ditampilkan; kue titipan diletakkan di bagian paling atas.
+  const rekapItems = (d.distribusi || []).slice().sort((a, b) => Number(b.tipeTransaksi === 'TitipJual') - Number(a.tipeTransaksi === 'TitipJual'));
   return `
     <div class="card">
       <div class="row-between mb-3"><div class="card-title" style="margin:0">${ico('bar')} Rekap Akhir Hari</div><button class="btn btn-ghost btn-sm" data-act="edit-drop-open" ${d.locked ? 'disabled title="Input stok terkunci"' : ''}>Edit Stok Drop</button></div>
       ${d.locked ? `<div class="alert alert-danger">${ico('lock','ico-sm')}<span>Input terkunci setelah jam ${d.cutoffHour}:00</span></div>` : ''}
       <div class="field mb-2"><input type="search" class="input" data-rekap-search placeholder="Cari kue atau supplier..." autocomplete="off" aria-label="Cari kue pada rekap"></div>
-      ${d.distribusi.map(it => `
+      ${rekapItems.map(it => `
         <div class="card card-flat" data-rekap-row data-search="${esc([it.nama,it.supplierNama,it.katalogId].filter(Boolean).join(' ').toLocaleLowerCase('id-ID'))}" style="padding:12px;margin-bottom:8px">
           <div class="row-between mb-3">
             <div style="min-width:0;flex:1;padding-right:8px">
@@ -662,11 +664,9 @@ function renderRekapForm(d) {
             <span class="text-green font-bold" data-sub="${esc(it.katalogId)}">${fmtRp((it.qtyDrop - (S.rekap[it.katalogId] || 0)) * it.hargaJual)}</span>
           </div>
         </div>`).join('')}
-      <div class="card-flat" style="padding:12px;margin-top:12px;background:var(--amber-50);border:1px solid rgba(245,158,11,.3)">
-        <p class="text-sm font-semibold mb-1">Laporan Sisa per Supplier</p>
-        <p class="text-xs text-gray mb-2">Bagian ini opsional, bukan syarat kirim laporan utama. Anda boleh menyiapkan rincian supplier sekarang atau melewatinya. Saat laporan utama dikirim, tagihan supplier yang belum lunas tetap dibuat sebagai Pending dan boleh dibayar kemudian.</p>
-        ${renderSupplierDraftButtons(d)}
-        <button class="btn btn-ghost btn-block btn-sm" data-act="prepare-rekap-draft">Siapkan Semua Supplier</button>
+      <div class="alert alert-info mt-3">
+        <strong>Tagihan supplier dibuat otomatis.</strong>
+        <span class="text-xs">Tidak perlu mengisi atau menyiapkan supplier satu per satu. Saat laporan utama dikirim, seluruh penjualan kue titipan akan masuk ke tagihan supplier masing-masing. Tagihan yang belum dibayar tetap tercatat dan boleh dibayar kemudian.</span>
       </div>
       <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:10px">
         <p class="text-xs font-semibold mb-2">Pengeluaran Lapak (opsional)</p>
