@@ -2168,26 +2168,60 @@ function apiSubmitRekap(token, payload) {
     const selisih = totalSistem - totalTitipanDibayar - (totalTunai + totalQris + totalTransfer + totalPengeluaran);
     if (getSheetData('Setoran').some(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId))) return {success:false,message:'Laporan hari ini sudah dikirim.'};
 
-    // Pastikan draft yang pernah disiapkan/dibatalkan/dibayar sesuai dengan angka laporan final.
-    const draftRows = getSheetData('Konsinyasi').filter(k =>
+    // Pastikan draft supplier cocok dengan laporan final. Utang draft adalah
+    // SALDO SETELAH pembayaran sebagian, bukan nilai tagihan awal.
+    const allKonsinyasi = getSheetData('Konsinyasi');
+    const draftRows = allKonsinyasi.filter(k =>
       String(k.lapakId) === String(sess.lapakId) &&
       String(k.catatan || '').indexOf(draftMarker) === 0
     );
+    const invoiceById = {};
+    allKonsinyasi.forEach(k => { invoiceById[String(k.id)] = k; });
+    const paidAmountByDraftId = {};
+    bayarTitipanHariIni.forEach(payment => {
+      const raw = String(payment.konsinyasiIds || '').trim();
+      if (raw.startsWith('[')) {
+        try {
+          JSON.parse(raw).forEach(allocation => {
+            if (!allocation || !allocation.id) return;
+            const id = String(allocation.id), amount = Number(allocation.amount);
+            if (Number.isFinite(amount) && amount > 0) paidAmountByDraftId[id] = (paidAmountByDraftId[id] || 0) + amount;
+          });
+        } catch (e) {}
+      } else {
+        // Pembayaran format lama hanya menyimpan daftar ID; alokasikan sesuai urutan.
+        let remainingPayment = Math.max(0, Number(payment.totalBayar) || 0);
+        raw.split(',').map(id => id.trim()).filter(Boolean).forEach(id => {
+          if (remainingPayment <= 0) return;
+          const invoice = invoiceById[id];
+          if (!invoice) return;
+          const original = (Number(invoice.qtyLaku) || 0) * (Number(invoice.hargaTitip) || 0);
+          const alreadyPaid = paidAmountByDraftId[id] || 0;
+          const capacity = original > 0 ? Math.max(0, original - alreadyPaid) : Math.max(0, Number(invoice.utang) || 0);
+          const allocated = Math.min(capacity, remainingPayment);
+          if (allocated > 0) {
+            paidAmountByDraftId[id] = alreadyPaid + allocated;
+            remainingPayment -= allocated;
+          }
+        });
+      }
+    });
     for (const d of details) {
       const k = katMap[d.katalogId];
       const supplier = k && supMap[k.supplierId];
       if (!supplier || (supplier.tipeTransaksi || 'BeliPutus') !== 'TitipJual') continue;
       const marker = draftMarker + d.katalogId;
       const draft = draftRows.find(x => String(x.catatan || '').indexOf(marker) === 0);
-      if (!draft) continue; // kompatibilitas untuk item yang belum pernah disiapkan sebagai draft
+      if (!draft) continue; // item tanpa draft tetap dibuat saat submit final
       const expectedUtang = d.qtyLaku * (Number(k.hargaBeli) || 0);
+      const expectedRemainingUtang = Math.max(0, expectedUtang - (paidAmountByDraftId[String(draft.id)] || 0));
       const statusValid = d.qtyLaku > 0
-        ? ['Pending','Bayar'].includes(String(draft.status))
+        ? (expectedRemainingUtang > 0 ? String(draft.status) === 'Pending' : String(draft.status) === 'Bayar')
         : ['Cancelled','Pending'].includes(String(draft.status));
       if (!statusValid ||
           (Number(draft.qtyLaku) || 0) !== d.qtyLaku ||
-          (Number(draft.utang) || 0) !== expectedUtang) {
-        return {success:false,message:'Jumlah sisa atau tagihan '+(k.nama || d.katalogId)+' berubah setelah tagihan disiapkan. Hitung ulang sisa dan tagihan sebelum mengirim laporan.'};
+          (Number(draft.utang) || 0) !== expectedRemainingUtang) {
+        return {success:false,message:'Jumlah sisa atau saldo tagihan '+(k.nama || d.katalogId)+' berubah setelah laporan supplier disiapkan. Periksa kembali sisa kue dan pembayaran sebelum mengirim laporan.'};
       }
     }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
