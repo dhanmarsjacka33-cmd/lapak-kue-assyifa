@@ -6,6 +6,11 @@ const frontend = fs.readFileSync('app.js', 'utf8');
 const config = fs.readFileSync('config.js', 'utf8');
 const styles = fs.readFileSync('styles.css', 'utf8');
 
+// Operational tab data must not remain persisted in the browser for 24 hours.
+has(frontend, /PREFIX: 'mem_v2_'/, 'New cache namespace must invalidate legacy long-lived browser cache');
+has(frontend, /const cacheTtl = 60 \* 1000;/, 'Operational tab cache must be short-lived');
+has(frontend, /persist: false/, 'Operational tab cache must not persist across browser sessions');
+
 function has(text, pattern, message) {
   assert.match(text, pattern, message);
 }

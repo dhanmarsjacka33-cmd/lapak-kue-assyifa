@@ -46,7 +46,8 @@ const S = {
 // ============================================
 const MEM = {
   data: {},
-  PREFIX: 'mem_',
+  // v2: pisahkan cache baru dari cache persisten lama yang berumur hingga 24 jam.
+  PREFIX: 'mem_v2_',
   set(k, v, ttlMs = 60000, persist = false) {
     this.data[k] = { v, exp: Date.now() + ttlMs };
     if (persist) try { localStorage.setItem(this.PREFIX + k, JSON.stringify(this.data[k])); } catch (e) {}
@@ -74,6 +75,10 @@ const MEM = {
     Object.keys(localStorage).filter(k => k.startsWith(this.PREFIX + p)).forEach(k => localStorage.removeItem(k));
   }
 };
+// Buang cache legacy sekali agar data operasional tidak terbaca dari versi cache 24 jam.
+try {
+  Object.keys(localStorage).filter(k => k.startsWith('mem_') && !k.startsWith(MEM.PREFIX)).forEach(k => localStorage.removeItem(k));
+} catch (e) {}
 
 // ============================================
 //  UTILS
@@ -2329,8 +2334,10 @@ async function switchTab(tab) {
 async function loadTabData(tab) {
   if (!S.token) return;
   const signal = getAbort(tab);
-  const cacheTtl = 24 * 60 * 60 * 1000;
-  const cached = (action, payload, key) => apiCached(action, payload, key, cacheTtl, { signal, persist: true });
+  // Data operasional dapat berubah dari perangkat/admin lain. Cache singkat menjaga UI
+  // tetap responsif saat berpindah tab tanpa menahan data lama selama berjam-jam.
+  const cacheTtl = 60 * 1000;
+  const cached = (action, payload, key) => apiCached(action, payload, key, cacheTtl, { signal, persist: false });
   // Daftar Setoran/Pesanan memakai skeleton lokal; jangan tutupi konten dengan overlay global.
   const useGlobalLoader = tab !== 'setoran' && tab !== 'pesanan';
   if (useGlobalLoader) showLoader();
