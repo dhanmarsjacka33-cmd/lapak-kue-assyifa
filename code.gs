@@ -2845,23 +2845,25 @@ function apiApproveSetoran(token, idSetoran) {
     const kasSheet = ss.getSheetByName('Kas');
     const data = setoranSheet.getDataRange().getValues();
     const h = data[0];
-    if (!hasHeaders(setoranSheet, ['id','status','totalTunai','totalQris','pengeluaran','lapakId','userId','tanggal','approvedAt','approvedBy'])) {
+    if (!hasHeaders(setoranSheet, ['id','status','totalSistem','totalTunai','totalQris','pengeluaran','lapakId','userId','tanggal','approvedAt','approvedBy'])) {
       return { success:false, message:'Struktur Setoran lama belum mendukung persetujuan versi baru. Tidak ada perubahan yang dilakukan.' };
     }
     const iId = h.indexOf('id'), iStatus = h.indexOf('status');
+    const iTotalSistem = h.indexOf('totalSistem');
     const iTunai = h.indexOf('totalTunai'), iQris = h.indexOf('totalQris'), iTransfer = h.indexOf('totalTransfer'), iPengeluaran = h.indexOf('pengeluaran');
     const iLapak = h.indexOf('lapakId'), iAt = h.indexOf('approvedAt'), iBy = h.indexOf('approvedBy');
     if (!hasHeaders(kasSheet, ['id','tanggal','keterangan','tipe','nominal','saldo'])) {
       return { success:false, message:'Struktur Kas belum lengkap. Setoran tidak disetujui dan tidak ada perubahan.' };
     }
-    if (iTunai < 0 || iPengeluaran < 0) {
-      return { success:false, message:'Kolom totalTunai/pengeluaran belum tersedia. Setoran tidak disetujui dan tidak ada perubahan.' };
+    if (iTotalSistem < 0 || iPengeluaran < 0) {
+      return { success:false, message:'Kolom totalSistem/pengeluaran belum tersedia. Setoran tidak disetujui dan tidak ada perubahan.' };
     }
-    let rowIdx = -1, totalTunai = 0, qris = 0, transfer = 0, pengeluaranOperasional = 0, lapakId = '', userId = '', tanggal = '';
+    let rowIdx = -1, totalPenjualan = 0, totalTunai = 0, qris = 0, transfer = 0, pengeluaranOperasional = 0, lapakId = '', userId = '', tanggal = '';
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][iId]) === String(idSetoran)) {
         if (data[i][iStatus] === 'approved') return { success: false, message: 'Setoran sudah disetujui.' };
         if (data[i][iStatus] === 'rejected') return { success: false, message: 'Setoran sudah ditolak.' };
+        totalPenjualan = Number(data[i][iTotalSistem]) || 0;
         totalTunai = Number(data[i][iTunai]) || 0;
         qris = Number(data[i][iQris]) || 0;
         transfer = iTransfer >= 0 ? Number(data[i][iTransfer]) || 0 : 0;
@@ -2879,9 +2881,9 @@ function apiApproveSetoran(token, idSetoran) {
     const pembayaranSupplier = getSheetData('BayarTitipanKaryawan')
       .filter(b => String(b.setoranId) === String(idSetoran) && String(b.status || 'Active') === 'Active');
     const totalPembayaranSupplier = pembayaranSupplier.reduce((sum, b) => sum + (Number(b.totalBayar) || 0), 0);
-    // Kas Utama hanya menerima keuntungan bersih. Metode pembayaran supplier
-    // adalah metadata riwayat, bukan akun/sumber kas yang didebit.
-    const totalPenjualan = totalTunai + qris + transfer;
+    // Kas Utama menerima keuntungan bersih dari penjualan sistem.
+    // Tunai/QRIS/transfer adalah penerimaan aktual setelah pembayaran supplier;
+    // menguranginya lagi dengan pembayaran supplier akan menghitung pembayaran dua kali.
     const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional;
     if (keuntunganBersih < 0)
       return { success:false, message:'Pembayaran supplier dan pengeluaran operasional melebihi total penjualan. Setoran ditahan untuk pemeriksaan.' };
