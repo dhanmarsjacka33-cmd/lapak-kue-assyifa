@@ -2893,9 +2893,9 @@ function apiApproveSetoran(token, idSetoran) {
       newRows.push({
         id:'KS'+Utilities.getUuid().slice(0,8).toUpperCase(),
         tanggal:new Date(),
-        keterangan:'Keuntungan bersih penjualan '+lapakId,
+        keterangan:'Penerimaan bersih setoran '+lapakId,
         tipe:'Masuk',
-        kategori:'Keuntungan Bersih',
+        kategori:'Setoran Lapak Bersih',
         metode:'Internal',
         nominal:keuntunganBersih,
         saldo
