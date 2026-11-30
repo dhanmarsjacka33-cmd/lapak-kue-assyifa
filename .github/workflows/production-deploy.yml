@@ -42,18 +42,9 @@ jobs:
           node --check sw.js
           node tests/static-regression.test.js
 
-  approve-production:
-    name: Wait for production approval
-    needs: validate
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - name: Approval recorded
-        run: echo "Production deployment approved. Selected deployment jobs may proceed."
-
   deploy-pages:
     name: Deploy frontend to GitHub Pages
-    needs: approve-production
+    needs: validate
     if: inputs.deploy_frontend == true
     runs-on: ubuntu-latest
     permissions:
@@ -85,9 +76,10 @@ jobs:
 
   deploy-gas:
     name: Deploy backend to production GAS
-    needs: approve-production
+    needs: validate
     if: inputs.deploy_gas == true
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
