@@ -794,12 +794,21 @@ function tabSetoran() {
   const f = S._setoranFilter || {};
   if (S.setoran === null) return skeletonList(4);
   const list = S.setoran || [];
+  // Antrean pemeriksaan selalu menampilkan semua laporan pending, tidak terpengaruh filter riwayat.
   const pending = list.filter(s => s.status === 'pending');
-  const done = list.filter(s => s.status !== 'pending');
+  const done = list.filter(s => {
+    if (s.status === 'pending') return false;
+    if (f.status && s.status !== f.status) return false;
+    const tanggal = String(s.tanggal || '').slice(0, 10);
+    if (f.dari && tanggal < f.dari) return false;
+    if (f.sampai && tanggal > f.sampai) return false;
+    if (f.lapakId && String(s.lapakId) !== String(f.lapakId)) return false;
+    return true;
+  });
   let html = `<div class="card">
       <div class="form-grid"><div class="field"><label>Dari</label><input type="date" data-filter-dari value="${f.dari || ''}" class="input field-sm"></div><div class="field"><label>Sampai</label><input type="date" data-filter-sampai value="${f.sampai || ''}" class="input field-sm"></div></div>
       <div class="form-grid"><div class="field"><label>Lapak</label><select data-filter-lapak class="select field-sm"><option value="">Semua</option>${S.lapak.map(l => `<option value="${esc(l.id)}" ${f.lapakId === l.id ? 'selected' : ''}>${esc(l.nama)}</option>`).join('')}</select></div><div class="field"><label>Status</label><select data-filter-status class="select field-sm"><option value="">Semua</option><option value="pending" ${f.status === 'pending' ? 'selected' : ''}>Pending</option><option value="approved" ${f.status === 'approved' ? 'selected' : ''}>Approved</option><option value="rejected" ${f.status === 'rejected' ? 'selected' : ''}>Rejected</option></select></div></div>
-      <div class="row" style="gap:6px"><button class="btn btn-primary btn-block btn-sm" data-act="apply-setoran-filter">Terapkan</button>${f.dari || f.sampai || f.lapakId || f.status ? `<button class="btn btn-ghost btn-sm" data-act="clear-setoran-filter" style="flex:0 0 auto">Reset</button>` : ''}</div>
+      <div class="row" style="gap:6px"><button class="btn btn-primary btn-block btn-sm" data-act="apply-setoran-filter">Terapkan Filter Riwayat</button><button class="btn btn-ghost btn-sm" data-act="refresh-setoran" title="Ambil laporan terbaru">${ico('refresh-cw','ico-sm')}</button>${f.dari || f.sampai || f.lapakId || f.status ? `<button class="btn btn-ghost btn-sm" data-act="clear-setoran-filter" style="flex:0 0 auto">Reset</button>` : ''}</div>
     </div>
     <h3 class="card-title">${ico('inbox')} Menunggu Pemeriksaan (${pending.length})</h3>`;
   if (!pending.length) html += '<div class="empty">' + ico('check','ico') + '<p>Tidak ada setoran pending</p></div>';
@@ -1605,6 +1614,7 @@ function handleClick(e) {
   }
 
   if (a === 'apply-setoran-filter') return applySetoranFilter();
+  if (a === 'refresh-setoran') return refreshSetoran();
   if (a === 'approve') return doApprove(id);
   if (a === 'reject') return doReject(id);
   if (a === 'reopen-rejected-setoran') return reopenRejectedSetoran(id);
@@ -2320,7 +2330,8 @@ async function loadTabData(tab) {
     const tasks = [];
     const sf = {
       'kas': () => cached('getKas', { token: S.token }, 'kas').then(d => S.kas = d),
-      'setoran': () => cached('getSetoranList', { token: S.token, filter: S._setoranFilter || {} }, 'setoran_' + JSON.stringify(S._setoranFilter || {})).then(d => S.setoran = d),
+      // Inbox setoran harus selalu fresh; jangan gunakan cache yang bisa menyembunyikan laporan baru.
+      'setoran': () => api('getSetoranList', { token: S.token, filter: {} }).then(d => S.setoran = d),
       'belanja': () => cached('getBelanja', { token: S.token, filter: {} }, 'belanja').then(d => S.belanja = d),
       'jadwal': () => cached('getJadwal', { token: S.token, days: 30 }, 'jadwal').then(d => S.jadwal = d),
       'kasbon': () => cached('getKasbon', { token: S.token, filter: {} }, 'kasbon').then(d => S.kasbon = d),
@@ -2597,15 +2608,22 @@ async function applySetoranFilter() {
   S._setoranFilter = { dari: ($('[data-filter-dari]') || {}).value || '', sampai: ($('[data-filter-sampai]') || {}).value || '', lapakId: ($('[data-filter-lapak]') || {}).value || '', status: ($('[data-filter-status]') || {}).value || '' };
   localStorage.setItem('setoranFilter', JSON.stringify(S._setoranFilter));
   S._pageSetoran = 1;
-  showLoader();
-  try { S.setoran = await apiCached('getSetoranList', { token: S.token, filter: S._setoranFilter }, 'setoran_' + JSON.stringify(S._setoranFilter), 60 * 1000, { persist: false }); toast('Filter diterapkan', 'success'); }
-  catch (e) { toast(e.message, 'error'); }
-  finally { hideLoader(); render(); }
+  // Filter hanya diterapkan pada riwayat; antrean laporan baru tetap terlihat.
+  render();
+  toast('Filter riwayat diterapkan', 'success');
 }
 function clearSetoranFilter() {
   S._setoranFilter = {}; S._pageSetoran = 1;
   localStorage.removeItem('setoranFilter');
-  loadTabData('setoran').then(() => render());
+  render();
+}
+async function refreshSetoran() {
+  showLoader();
+  try {
+    S.setoran = await api('getSetoranList', { token: S.token, filter: {} });
+    toast('Daftar laporan berhasil diperbarui', 'success');
+  } catch (e) { toast(e.message, 'error'); }
+  finally { hideLoader(); render(); }
 }
 async function doApprove(id) {
   const ok = await confirmDlg('Terima Setoran?', 'Uang akan masuk ke Kas Besar.', 'Terima');
@@ -2620,7 +2638,7 @@ async function doApprove(id) {
     toast('Setoran diterima!', 'success');
     MEM.clear();
     api('getAdminDashboard', { token: S.token }).then(d => { S.dash = d; updateAdminTopbar(); updateAdminTabbar(); }).catch(() => {});
-    S.setoran = await api('getSetoranList', { token: S.token, filter: S._setoranFilter || {} });
+    S.setoran = await api('getSetoranList', { token: S.token, filter: {} });
   } catch (e) { if (s) s.status = oldStatus; toast(e.message, 'error'); }
   finally { hideLoader(); render(); }
 }
@@ -2648,7 +2666,7 @@ async function reopenRejectedSetoran(id) {
     toast(r.message, r.success ? 'success' : 'error');
     if (r.success) {
       MEM.clear('setoran');
-      S.setoran = await api('getSetoranList', { token:S.token, filter:S._setoranFilter || {} });
+      S.setoran = await api('getSetoranList', { token:S.token, filter:{} });
       S.dash = await api('getAdminDashboard', { token:S.token });
     }
   } catch (e) { toast(e.message, 'error'); }
@@ -2699,7 +2717,7 @@ async function formEditSetoran(id) {
         const get = k => w.querySelector('[data-f="' + k + '"]').value;
         const updates = { totalTunai: parseInt(get('totalTunai'), 10) || 0, totalQris: parseInt(get('totalQris'), 10) || 0, totalTransfer: parseInt(get('totalTransfer'), 10) || 0, pengeluaran: parseInt(get('pengeluaran'), 10) || 0, catatan: get('catatan') };
         c(); showLoader();
-        try { const r = await api('editSetoran', { token: S.token, id, updates }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { MEM.clear('setoran'); S.setoran = await api('getSetoranList', { token: S.token, filter: S._setoranFilter || {} }); } }
+        try { const r = await api('editSetoran', { token: S.token, id, updates }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { MEM.clear('setoran'); S.setoran = await api('getSetoranList', { token: S.token, filter: {} }); } }
         catch (e) { toast(e.message, 'error'); }
         finally { hideLoader(); render(); }
       } }
@@ -3123,7 +3141,7 @@ function formTutupBuku() {
         const dari = w.querySelector('[data-f="dari"]').value, sampai = w.querySelector('[data-f="sampai"]').value, catatan = w.querySelector('[data-f="catatan"]').value;
         if (!dari || !sampai) return toast('Isi periode', 'error');
         c(); showLoader();
-        try { const r = await api('lockPeriode', { token: S.token, payload: { dari, sampai, catatan } }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { S.tutupBuku = await api('getTutupBukuList', { token: S.token }); S.setoran = await api('getSetoranList', { token: S.token, filter: S._setoranFilter || {} }); } }
+        try { const r = await api('lockPeriode', { token: S.token, payload: { dari, sampai, catatan } }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { S.tutupBuku = await api('getTutupBukuList', { token: S.token }); S.setoran = await api('getSetoranList', { token: S.token, filter: {} }); } }
         catch (e) { toast(e.message, 'error'); }
         finally { hideLoader(); render(); }
       } }
@@ -3134,7 +3152,7 @@ async function unlockPeriode(id) {
   const ok = await confirmDlg('Buka Kunci?', 'Setoran bisa diedit lagi.', 'Buka');
   if (!ok) return;
   showLoader();
-  try { const r = await api('unlockPeriode', { token: S.token, id }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { S.tutupBuku = await api('getTutupBukuList', { token: S.token }); S.setoran = await api('getSetoranList', { token: S.token, filter: S._setoranFilter || {} }); } }
+  try { const r = await api('unlockPeriode', { token: S.token, id }); toast(r.message, r.success ? 'success' : 'error'); if (r.success) { S.tutupBuku = await api('getTutupBukuList', { token: S.token }); S.setoran = await api('getSetoranList', { token: S.token, filter: {} }); } }
   catch (e) { toast(e.message, 'error'); }
   finally { hideLoader(); render(); }
 }
