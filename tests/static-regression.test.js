@@ -405,6 +405,12 @@ has(backend, /selisih = totalSistem - totalTitipanDibayar - \(totalTunai \+ tota
 assert.doesNotMatch(backend.slice(backend.indexOf('function apiApproveSetoran'), backend.indexOf('function apiRejectSetoran')), /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Cash approval must not reconstruct receipts from sales and deductions');
 
 
+// Legacy pending setoran statuses must be normalized into the admin review queue.
+has(backend, /function normalizeSetoranStatus\\(value\\)/, 'Legacy setoran status must be normalized');
+has(backend, /return 'pending';[\\s\\S]*?function mapSetoran/, 'Unknown/legacy non-final statuses must remain reviewable as pending');
+has(backend, /status: normalizeSetoranStatus\\(s\\.status\\)/, 'Setoran API must return normalized statuses');
+has(backend, /normalizeSetoranStatus\\(s\\.status\\) === 'pending'/, 'Admin dashboard pending count must include legacy pending statuses');
+
 // Pending setoran must remain visible but must not inflate finalized finance metrics.
 const laporanStartPending = backend.indexOf('function buildLaporanForRange(');
 const laporanEndPending = backend.indexOf('\nfunction ', laporanStartPending + 10);
