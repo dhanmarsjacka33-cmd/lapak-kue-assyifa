@@ -754,14 +754,14 @@ function tabHome() {
       <div class="kpi"><div class="kpi-label">Pesanan</div><div class="kpi-value text-amber">${pesanan}</div></div>
     </div>
     <div class="card">
-      <div class="row-between mb-2"><h3 class="card-title" style="margin:0">${ico('alert-circle')} Perlu Perhatian</h3><span class="badge ${needsAttention ? 'badge-warning' : 'badge-success'}">${needsAttention ? 'Perlu dicek' : 'Aman'}</span></div>`;
+      <div class="row-between mb-2"><h3 class="card-title" style="margin:0">${ico('alert-circle')} Perlu Perhatian</h3><span class="badge ${needsAttention ? 'badge-warn' : 'badge-success'}">${needsAttention ? 'Perlu dicek' : 'Aman'}</span></div>`;
   if (pending > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${pending} setoran menunggu pemeriksaan</div><div class="list-item-sub">Periksa rincian sebelum menerima setoran.</div></div><button class="btn btn-primary btn-sm" data-act="tab" data-tab="setoran">Periksa</button></div>`;
   if (utang > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">Utang titipan supplier</div><div class="list-item-sub">${fmtRp(utang)} masih menjadi kewajiban lapak.</div></div><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="konsinyasi">Lihat</button></div>`;
   if (pesanan > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${pesanan} pesanan hari ini</div><div class="list-item-sub">Buka daftar untuk memeriksa status pesanan.</div></div><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="pesanan-pelanggan">Lihat</button></div>`;
   if (!needsAttention) html += `<div class="empty" style="padding:16px 8px">${ico('check-circle','ico')}<p>Tidak ada hal yang perlu ditindaklanjuti dari ringkasan ini.</p></div>`;
   html += `</div>
     <h3 class="card-title">${ico('zap')} Akses Cepat</h3>
-    <div class="grid-2 mb-3">
+    <div class="form-grid mb-3">
       <button class="btn btn-ghost btn-block" data-act="tab" data-tab="kas">${ico('wallet','ico-sm')} Buku Kas</button>
       <button class="btn btn-ghost btn-block" data-act="tab" data-tab="setoran">${ico('file','ico-sm')} Setoran</button>
       <button class="btn btn-ghost btn-block" data-act="tab" data-tab="pesanan-pelanggan">${ico('shopping-bag','ico-sm')} Pesanan</button>
