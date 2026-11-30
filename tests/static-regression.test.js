@@ -323,24 +323,24 @@ has(backend, /lapakNama: lapakMap\[k\.lapakId\]/, 'Supplier payment detail must 
 // Supplier settlement lifecycle: a report must not be blocked by unpaid invoices,
 // and later payments must reduce the same invoice balance exactly once.
 const payStart = backend.indexOf('function apiKaryawanBayarSupplier(');
-const payEnd = backend.indexOf('\\nfunction ', payStart + 20);
+const payEnd = backend.indexOf('\nfunction ', payStart + 20);
 const paymentApi = backend.slice(payStart, payEnd < 0 ? undefined : payEnd);
 const rekapStart = backend.indexOf('function apiSubmitRekap(');
-const rekapEnd = backend.indexOf('\\nfunction ', rekapStart + 20);
+const rekapEnd = backend.indexOf('\nfunction ', rekapStart + 20);
 const submitApi = backend.slice(rekapStart, rekapEnd < 0 ? undefined : rekapEnd);
 const titipanStart = backend.indexOf('function apiGetTitipanKaryawan(');
-const titipanEnd = backend.indexOf('\\nfunction ', titipanStart + 20);
+const titipanEnd = backend.indexOf('\nfunction ', titipanStart + 20);
 const titipanApi = backend.slice(titipanStart, titipanEnd < 0 ? undefined : titipanEnd);
 const cancelStart = backend.indexOf('function apiBatalBayarTitipan(');
-const cancelEnd = backend.indexOf('\\nfunction ', cancelStart + 20);
+const cancelEnd = backend.indexOf('\nfunction ', cancelStart + 20);
 const cancelApi = backend.slice(cancelStart, cancelEnd < 0 ? undefined : cancelEnd);
 
-has(paymentApi, /String\\(data\\[i\\]\\[iStatus\\]\\) !== 'Pending'/, 'Employee payment must only allocate against pending invoices');
-has(paymentApi, /setoranId:String\\(data\\[i\\]\\[iSetoran\\]\\|\\|''\\)/, 'Payment allocation must preserve whether the invoice belongs to an already submitted report');
-has(paymentApi, /if\\(item\\.remaining<=0\\)[\\s\\S]*?setValue\\(journal,ks,item\\.row,iStatus\\+1,'Bayar'\\)[\\s\\S]*?else \\{[\\s\\S]*?setValue\\(journal,ks,item\\.row,iStatus\\+1,'Pending'\\)/, 'Partial payments must keep invoices pending; only fully paid invoices become paid');
-has(paymentApi, /const tail=sudahSubmit\\?' Akan masuk ke rekap setoran berikutnya\\.'/, 'Payments after a submitted report must be carried to the next settlement report');
-has(submitApi, /!b\\.setoranId \\|\\| b\\.setoranId === ''/, 'The next report must pick up only supplier payments not yet linked to a settlement');
-has(submitApi, /journalSetValue\\(journal, bayarSheet, i \\+ 1, bSetoran \\+ 1, setoranId\\)/, 'Carried supplier payments must be linked once to the next settlement');
-has(titipanApi, /Math\\.min\\(currentUtang, saldoTerhitung\\)/, 'Supplier balance display must not subtract the same payment twice');
-has(cancelApi, /current\\+allocationMap\\[itemId\\]/, 'Cancelling an unlinked payment must restore its allocated amount to the invoice balance');
-has(cancelApi, /if \\(setoranId\\) return \\{ success: false, message: 'Sudah masuk rekap setoran\\. Hubungi admin untuk koreksi\\.' \}/, 'Payments already included in a settlement must not be cancelled by employees');
+has(paymentApi, /String\(data\[i\]\[iStatus\]\) !== 'Pending'/, 'Employee payment must only allocate against pending invoices');
+has(paymentApi, /setoranId:String\(data\[i\]\[iSetoran\]\|\|''\)/, 'Payment allocation must preserve whether the invoice belongs to an already submitted report');
+has(paymentApi, /if\(item\.remaining<=0\)[\s\S]*?setValue\(journal,ks,item\.row,iStatus\+1,'Bayar'\)[\s\S]*?else \{[\s\S]*?setValue\(journal,ks,item\.row,iStatus\+1,'Pending'\)/, 'Partial payments must keep invoices pending; only fully paid invoices become paid');
+has(paymentApi, /const tail=sudahSubmit\?' Akan masuk ke rekap setoran berikutnya\.'/, 'Payments after a submitted report must be carried to the next settlement report');
+has(submitApi, /!b\.setoranId \|\| b\.setoranId === ''/, 'The next report must pick up only supplier payments not yet linked to a settlement');
+has(submitApi, /journalSetValue\(journal, bayarSheet, i \+ 1, bSetoran \+ 1, setoranId\)/, 'Carried supplier payments must be linked once to the next settlement');
+has(titipanApi, /Math\.min\(currentUtang, saldoTerhitung\)/, 'Supplier balance display must not subtract the same payment twice');
+has(cancelApi, /current\+allocationMap\[itemId\]/, 'Cancelling an unlinked payment must restore its allocated amount to the invoice balance');
+has(cancelApi, /if \(setoranId\) return \{ success: false, message: 'Sudah masuk rekap setoran\. Hubungi admin untuk koreksi\.' \}/, 'Payments already included in a settlement must not be cancelled by employees');
