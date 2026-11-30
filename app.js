@@ -549,7 +549,7 @@ function renderTitipanSection() {
 //  CLOCK
 // ============================================
 document.addEventListener('click', handleClick);
-document.addEventListener('input', handleInput);
+document.addEventListener('input', handleInput, true);
 document.addEventListener('change', handleChange);
 document.addEventListener('keydown', handleKeydown);
 
@@ -1669,9 +1669,19 @@ function handleInput(e) {
     $('[data-rekap-row]').forEach(row => { const match = !q || String(row.dataset.search || '').includes(q); setSearchRowVisible_(row, match); if (match) visible++; });
     return;
   }
-  if (t.dataset.dropSearch !== undefined) {
-    const q = String(t.value || '').trim().toLocaleLowerCase('id-ID');
-    $('[data-drop-row]').forEach(row => setSearchRowVisible_(row, !q || String(row.dataset.name || '').toLocaleLowerCase('id-ID').includes(q)));
+  if (t.matches && t.matches('[data-drop-search]')) {
+    const q = String(t.value || '').toLocaleLowerCase('id-ID').trim().replace(/\s+/g, ' ');
+    const card = t.closest('.card') || document;
+    const rows = $$('[data-drop-row]', card);
+    let visible = 0;
+    rows.forEach(row => {
+      const name = String(row.dataset.name || '').toLocaleLowerCase('id-ID').trim().replace(/\s+/g, ' ');
+      const match = !q || name.includes(q);
+      setSearchRowVisible_(row, match);
+      if (match) visible++;
+    });
+    const empty = $('[data-drop-empty]', card);
+    if (empty) setSearchRowVisible_(empty, visible === 0);
     return;
   }
   if (t.dataset.supplierSearch !== undefined) {
