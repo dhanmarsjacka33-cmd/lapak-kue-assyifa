@@ -250,6 +250,10 @@ has(backend, /const dropMap = \{\}/, 'Supplier report must recover received stoc
 has(backend, /qtySisa = hasDetail \? \(Number\(detail\.qtySisa\) \|\| 0\) : Math\.max\(0, qtyDrop - \(Number\(k\.qtyLaku\) \|\| 0\)\)/, 'Unsubmitted supplier report must show the correct remaining stock');
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
+has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
+has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
+has(backend, /Supplier boleh dibayar setelah laporan dikirim/, 'Backend must permit reporting before supplier payment is completed');
+has(backend, /status:'Pending'/, 'Unpaid supplier invoices created during report submission must remain pending');
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
 has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
 has(frontend, /total - totalTitipan - \(tunai \+ qris \+ transfer \+ pengeluaran\)/, 'Employee preview must use the same reconciliation formula as backend');
