@@ -952,7 +952,7 @@ function buildBootstrapData(user) {
     const tgl = todayStr();
     const setoran = getSheetData('Setoran');
     const kas = getSheetData('Kas');
-    const pending = setoran.filter(s => s.status === 'pending');
+    const pending = setoran.filter(s => normalizeSetoranStatus(s.status) === 'pending');
     const titipanTotals = buildTitipanTotalsBySetoran();
     const saldoKas = kas.length ? Number(kas[kas.length - 1].saldo) || 0 : 0;
     const todaySetoran = setoran.filter(s => formatDate(s.tanggal) === tgl);
@@ -2785,10 +2785,17 @@ function buildTitipanTotalsBySetoran() {
   });
   return totals;
 }
+function normalizeSetoranStatus(value) {
+  const status = String(value == null ? '' : value).trim().toLocaleLowerCase('id-ID');
+  if (status === 'approved' || status === 'approve' || status === 'disetujui' || status === 'acc') return 'approved';
+  if (status === 'rejected' || status === 'reject' || status === 'ditolak') return 'rejected';
+  // Status kosong/variasi lama yang belum final tetap masuk antrean pemeriksaan.
+  return 'pending';
+}
 function mapSetoran(s, totalsBySetoran) {
   const totalTitipanPerMetode = (totalsBySetoran || {})[String(s.id)] || { Tunai:0, QRIS:0, Transfer:0 };
   const totalTitipan = totalTitipanPerMetode.Tunai + totalTitipanPerMetode.QRIS + totalTitipanPerMetode.Transfer;
-  return { id:s.id, tanggal: formatDate(s.tanggal), lapakId:s.lapakId, totalTunai: Number(s.totalTunai) || 0, totalQris: Number(s.totalQris) || 0, totalTransfer: Number(s.totalTransfer) || 0, totalSistem: Number(s.totalSistem) || 0, pengeluaran: Number(s.pengeluaran) || 0, totalTitipan, totalTitipanTunai:totalTitipanPerMetode.Tunai, totalTitipanQris:totalTitipanPerMetode.QRIS, totalTitipanTransfer:totalTitipanPerMetode.Transfer, expectedSetoran: Number(s.expectedSetoran) || 0, uangDisetor: Number(s.uangDisetor) || 0, selisih: Number(s.selisih) || 0, status: s.status, catatan: s.catatan || '', locked: String(s.locked) === 'true' || s.locked === true, editHistory: s.editHistory || '' };
+  return { id:s.id, tanggal: formatDate(s.tanggal), lapakId:s.lapakId, totalTunai: Number(s.totalTunai) || 0, totalQris: Number(s.totalQris) || 0, totalTransfer: Number(s.totalTransfer) || 0, totalSistem: Number(s.totalSistem) || 0, pengeluaran: Number(s.pengeluaran) || 0, totalTitipan, totalTitipanTunai:totalTitipanPerMetode.Tunai, totalTitipanQris:totalTitipanPerMetode.QRIS, totalTitipanTransfer:totalTitipanPerMetode.Transfer, expectedSetoran: Number(s.expectedSetoran) || 0, uangDisetor: Number(s.uangDisetor) || 0, selisih: Number(s.selisih) || 0, status: normalizeSetoranStatus(s.status), catatan: s.catatan || '', locked: String(s.locked) === 'true' || s.locked === true, editHistory: s.editHistory || '' };
 }
 function apiGetAdminDashboard(token) {
   requireRole(token, ['admin']);
