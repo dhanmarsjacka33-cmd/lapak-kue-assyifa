@@ -212,11 +212,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=7\.8/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=7\.8/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=7\.8" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v17/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=7\.8/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\\.js\\?v=7\\.9/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\\.js\\?v=7\\.9/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\\.js\\?v=7\\.9" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v18/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\\.js\\?v=7\\.9/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -238,3 +238,11 @@ has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must p
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
 has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
 has(frontend, /total - totalTitipan - \(tunai \+ qris \+ transfer \+ pengeluaran\)/, 'Employee preview must use the same reconciliation formula as backend');
+
+
+// Admin navigation simplification: keep all existing destinations while grouping them by work.
+has(frontend, /function showMoreMenu\(\)[\s\S]*?Operasional[\s\S]*?Pesanan[\s\S]*?Keuangan[\s\S]*?Karyawan[\s\S]*?Data & Pengaturan[\s\S]*?Laporan & Analisis/, 'Admin menu must be organized into clear work groups');
+has(frontend, /placeholder="🔍 Cari fitur admin\.\.\."/, 'Admin menu search must use clear wording');
+for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-pelanggan','kalender-pesanan','pesanan','template-box','konsinyasi','riwayat-bayar-supplier','tutup-buku','absensi-hari-ini','absensi','kasbon','payroll','setting-payroll','katalog','suppliers','lapak','harga-tingkat','users','profil','laporan','analisis-performa','analytics','dashboard-profit']) {
+  has(frontend, new RegExp("id:'" + id + "'"), 'Admin menu destination must remain available: ' + id);
+}
