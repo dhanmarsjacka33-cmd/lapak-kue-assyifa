@@ -2872,16 +2872,14 @@ function apiApproveSetoran(token, idSetoran) {
     if (iTotalSistem < 0 || iPengeluaran < 0) {
       return { success:false, message:'Kolom totalSistem/pengeluaran belum tersedia. Setoran tidak disetujui dan tidak ada perubahan.' };
     }
-    let rowIdx = -1, totalPenjualan = 0, totalTunai = 0, qris = 0, transfer = 0, pengeluaranOperasional = 0, lapakId = '', userId = '', tanggal = '';
+    let rowIdx = -1, totalTunai = 0, qris = 0, transfer = 0, lapakId = '', userId = '', tanggal = '';
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][iId]) === String(idSetoran)) {
         if (data[i][iStatus] === 'approved') return { success: false, message: 'Setoran sudah disetujui.' };
         if (data[i][iStatus] === 'rejected') return { success: false, message: 'Setoran sudah ditolak.' };
-        totalPenjualan = Number(data[i][iTotalSistem]) || 0;
         totalTunai = Number(data[i][iTunai]) || 0;
         qris = Number(data[i][iQris]) || 0;
         transfer = iTransfer >= 0 ? Number(data[i][iTransfer]) || 0 : 0;
-        pengeluaranOperasional = Number(data[i][iPengeluaran]) || 0;
         lapakId = data[i][iLapak];
         userId = data[i][h.indexOf('userId')];
         tanggal = formatDate(data[i][h.indexOf('tanggal')]);
@@ -2892,18 +2890,13 @@ function apiApproveSetoran(token, idSetoran) {
     const kasData = kasSheet.getDataRange().getValues();
     const iSaldo = kasData[0].indexOf('saldo');
     let saldo = kasData.length > 1 ? Number(kasData[kasData.length - 1][iSaldo]) || 0 : 0;
-    const pembayaranSupplier = getSheetData('BayarTitipanKaryawan')
-      .filter(b => String(b.setoranId) === String(idSetoran) && String(b.status || 'Active') === 'Active');
-    const totalPembayaranSupplier = pembayaranSupplier.reduce((sum, b) => sum + (Number(b.totalBayar) || 0), 0);
-    // Kas Utama menerima keuntungan bersih dari penjualan sistem.
-    // Tunai/QRIS/transfer adalah penerimaan aktual setelah pembayaran supplier;
-    // menguranginya lagi dengan pembayaran supplier akan menghitung pembayaran dua kali.
-    const keuntunganBersih = totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional;
-    if (keuntunganBersih < 0)
-      return { success:false, message:'Pembayaran supplier dan pengeluaran operasional melebihi total penjualan. Setoran ditahan untuk pemeriksaan.' };
+    // Buku Kas mencatat uang yang benar-benar diterima pusat dari lapak.
+    // Pembayaran supplier dan pengeluaran sudah terjadi sebelum angka tunai/QRIS/transfer dilaporkan;
+    // jangan hitung ulang dari total penjualan karena selisih setoran harus tetap terlihat.
+    const penerimaanAktual = totalTunai + qris + transfer;
     const newRows = [];
-    if (keuntunganBersih > 0) {
-      saldo += keuntunganBersih;
+    if (penerimaanAktual > 0) {
+      saldo += penerimaanAktual;
       newRows.push({
         id:'KS'+Utilities.getUuid().slice(0,8).toUpperCase(),
         tanggal:new Date(),
@@ -2911,7 +2904,7 @@ function apiApproveSetoran(token, idSetoran) {
         tipe:'Masuk',
         kategori:'Setoran Lapak Bersih',
         metode:'Internal',
-        nominal:keuntunganBersih,
+        nominal:penerimaanAktual,
         saldo
       });
     }
@@ -2934,7 +2927,7 @@ function apiApproveSetoran(token, idSetoran) {
     const user = getSheetData('Users').find(u => String(u.id) === String(userId));
     if (user && (user.email || user.username)) {
       const lapak = getSheetData('Lapak').find(l => String(l.id) === String(lapakId)) || {};
-      try { notifySetoranApproved({ id: idSetoran, tanggal, expectedSetoran: keuntunganBersih }, lapak.nama || lapakId, user.email || '', user.username || ''); } catch (notifyError) { console.error('Notifikasi persetujuan gagal, transaksi tetap disetujui:', notifyError.message); }
+      try { notifySetoranApproved({ id: idSetoran, tanggal, expectedSetoran: penerimaanAktual }, lapak.nama || lapakId, user.email || '', user.username || ''); } catch (notifyError) { console.error('Notifikasi persetujuan gagal, transaksi tetap disetujui:', notifyError.message); }
     }
     return { success: true, message: 'Setoran disetujui.' };
   } finally { lock.releaseLock(); }
