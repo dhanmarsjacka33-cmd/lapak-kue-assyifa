@@ -1010,7 +1010,7 @@ function buildLaporanForRange(dari, sampai, lapakId) {
   const katMap = {}; getSheetData('Katalog').forEach(k => katMap[k.id] = k);
   const supMap = {}; getSheetData('Suppliers').forEach(s => supMap[s.id] = s.nama);
   const lapakMap = {}; getSheetData('Lapak').forEach(l => lapakMap[l.id] = l.nama);
-  const perItem = {}, perSupplier = {}, perLapak = {};
+  const perItem = {}, perSupplier = {}, perLapak = {}, perHari = {};
   getSheetData('SetoranDetail').forEach(d => {
     const s = setoranIds[d.setoranId]; if (!s) return;
     const k = katMap[d.katalogId]; if (!k) return;
@@ -1018,6 +1018,11 @@ function buildLaporanForRange(dari, sampai, lapakId) {
     const subtotal = Number(d.subtotal) || 0;
     const hpp = qtyLaku * (Number(d.hargaBeli) || Number(k.hargaBeli) || 0);
     const profit = subtotal - hpp;
+    const tanggalSetoran = formatDate(s.tanggal);
+    if (!perHari[tanggalSetoran]) perHari[tanggalSetoran] = { tanggal:tanggalSetoran, omzet:0, hpp:0, profit:0, pengeluaran:0 };
+    perHari[tanggalSetoran].omzet += subtotal;
+    perHari[tanggalSetoran].hpp += hpp;
+    perHari[tanggalSetoran].profit += profit;
     if (!perItem[d.katalogId]) perItem[d.katalogId] = { katalogId:d.katalogId, nama:k.nama, supplierNama: supMap[k.supplierId] || '', qtyLaku:0, omzet:0, profit:0 };
     perItem[d.katalogId].qtyLaku += qtyLaku;
     perItem[d.katalogId].omzet += subtotal;
@@ -1033,7 +1038,12 @@ function buildLaporanForRange(dari, sampai, lapakId) {
     perLapak[s.lapakId].omzet += subtotal;
     perLapak[s.lapakId].profit += profit;
   });
-  setoran.forEach(s => { if (perLapak[s.lapakId]) perLapak[s.lapakId].setoranCount++; });
+  setoran.forEach(s => {
+    if (perLapak[s.lapakId]) perLapak[s.lapakId].setoranCount++;
+    const tanggalSetoran = formatDate(s.tanggal);
+    if (!perHari[tanggalSetoran]) perHari[tanggalSetoran] = { tanggal:tanggalSetoran, omzet:0, hpp:0, profit:0, pengeluaran:0 };
+    perHari[tanggalSetoran].pengeluaran += Number(s.pengeluaran) || 0;
+  });
   const itemArr = Object.values(perItem).sort((a, b) => b.qtyLaku - a.qtyLaku);
   const pembelianSusulan = getSheetData('Konsinyasi').filter(k => {
     if (String(k.catatan || '').indexOf('PEMBELIAN_SUSULAN|') !== 0) return false;
@@ -1049,7 +1059,11 @@ function buildLaporanForRange(dari, sampai, lapakId) {
     if(k.status==='Pending') x.pending+=amount; else if(k.status==='Bayar') x.paid+=amount;
   });
   return {
-    periode: { dari: formatDate(dari), sampai: formatDate(new Date(toMs - 86400000)) },
+    periode: { dari: formatDate(dari), sampai: formatDate(sampai) },
+    perHari: Object.keys(perHari).sort().map(tanggal => {
+      const x = perHari[tanggal];
+      return { tanggal:x.tanggal, omzet:x.omzet, hpp:x.hpp, profit:x.profit - x.pengeluaran, profitKotor:x.profit, pengeluaran:x.pengeluaran };
+    }),
     ringkasan: { totalOmzet: itemArr.reduce((s, x) => s + x.omzet, 0), totalProfit: itemArr.reduce((s, x) => s + x.profit, 0), totalQty: itemArr.reduce((s, x) => s + x.qtyLaku, 0), totalSetoran: setoran.length, totalPembelianSusulan: pembelianSusulan.reduce((s,k)=>s+(Number(k.utang)||0),0), utangPembelianSusulan: pembelianSusulan.filter(k=>k.status==='Pending').reduce((s,k)=>s+(Number(k.utang)||0),0), dibayarPembelianSusulan: pembelianSusulan.filter(k=>k.status==='Bayar').reduce((s,k)=>s+(Number(k.utang)||0),0) },
     perItem: itemArr, topItems: itemArr.slice(0, 10), bottomItems: itemArr.slice(-10).reverse(),
     perSupplier: Object.values(perSupplier).map(s => ({ supplierId:s.supplierId, nama:s.nama, qtyLaku:s.qtyLaku, omzet:s.omzet, profit:s.profit, itemCount: Object.keys(s.itemCount).length, margin: s.omzet > 0 ? (s.profit / s.omzet * 100) : 0 })).sort((a, b) => b.profit - a.profit),
@@ -3560,8 +3574,8 @@ function apiRekapPesanan(token, filter) {
 function apiGetLaporan(token, filter) {
   requireRole(token, ['admin']);
   filter = filter || {};
-  const dari = filter.dari ? new Date(filter.dari) : new Date(Date.now() - 30 * 86400000);
-  const sampai = filter.sampai ? new Date(new Date(filter.sampai).getTime() + 86400000) : new Date();
+  const dari = filter.dari ? new Date(filter.dari + 'T00:00:00') : new Date(Date.now() - 30 * 86400000);
+  const sampai = filter.sampai ? new Date(filter.sampai + 'T00:00:00') : new Date();
   return buildLaporanForRange(dari, sampai, filter.lapakId || null);
 }
 function apiSendSupplierReport(token, payload) {

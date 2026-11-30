@@ -2402,21 +2402,17 @@ async function loadTabData(tab) {
       const end = todayISO();
       const startDate = new Date(); startDate.setDate(startDate.getDate() - (range - 1));
       const start = todayISO(startDate);
-      tasks.push(Promise.all([cached('getLaporan', { token: S.token, filter: { dari: start, sampai: end } }, 'laporan_' + start + '_' + end), cached('getSetoranList', { token: S.token, filter: { dari: start, sampai: end } }, 'setoran_' + JSON.stringify({ dari: start, sampai: end }))]).then(function(results) {
-        const laporan = results[0], setoran = results[1];
+      tasks.push(cached('getLaporan', { token: S.token, filter: { dari: start, sampai: end } }, 'laporan_' + start + '_' + end).then(function(laporan) {
         const dateMap = {};
-        setoran.forEach(s => { if (s.status !== 'approved' && s.status !== 'pending') return; if (!dateMap[s.tanggal]) dateMap[s.tanggal] = { tanggal: s.tanggal, omzet: 0, pengeluaran: 0 }; dateMap[s.tanggal].omzet += s.totalSistem || 0; dateMap[s.tanggal].pengeluaran += s.pengeluaran || 0; });
-        const totalOmzet = laporan.ringkasan.totalOmzet, totalProfit = laporan.ringkasan.totalProfit;
-        const avgMargin = totalOmzet > 0 ? (totalProfit / totalOmzet) : 0;
+        (laporan.perHari || []).forEach(x => { dateMap[x.tanggal] = x; });
         const daily = [];
         for (let i = range - 1; i >= 0; i--) {
           const dayDate = new Date(); dayDate.setDate(dayDate.getDate() - i);
           const d = todayISO(dayDate);
-          const info = dateMap[d] || { tanggal: d, omzet: 0, pengeluaran: 0 };
-          const profit = Math.round((info.omzet * avgMargin) - info.pengeluaran);
-          daily.push({ tanggal: d, omzet: info.omzet, profit: profit });
+          const info = dateMap[d] || { omzet:0, hpp:0, pengeluaran:0, profit:0 };
+          daily.push({ tanggal:d, omzet:Number(info.omzet)||0, hpp:Number(info.hpp)||0, pengeluaran:Number(info.pengeluaran)||0, profit:Number(info.profit)||0 });
         }
-        S.dashboardProfit = { daily: daily, totalOmzet: daily.reduce((s, d) => s + d.omzet, 0), totalProfit: daily.reduce((s, d) => s + d.profit, 0), avgProfit: Math.round(daily.reduce((s, d) => s + d.profit, 0) / daily.length) };
+        S.dashboardProfit = { daily, totalOmzet:daily.reduce((s,d)=>s+d.omzet,0), totalProfit:daily.reduce((s,d)=>s+d.profit,0), avgProfit:Math.round(daily.reduce((s,d)=>s+d.profit,0)/daily.length) };
       }));
     }
     await Promise.all(tasks);
