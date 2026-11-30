@@ -94,7 +94,11 @@ for (const sheet of requiredSheets) {
   assert.ok(backend.includes("name: '" + sheet + "'"), 'Missing database schema for sheet: ' + sheet);
 }
 
-has(backend, /const sampai = filter\.sampai \? new Date\(filter\.sampai\) : new Date\(\)/, 'Report end date must be passed once; buildLaporanForRange owns the inclusive end boundary');
+has(backend, /const sampai = filter\.sampai \? new Date\(filter\.sampai \+ 'T00:00:00'\) : new Date\(\)/, 'Report end date must be normalized to local midnight before the inclusive range is applied');
+has(backend, /perHari: Object\.keys\(perHari\)\.sort\(\)\.map/, 'Reports must expose exact daily sales, cost, and operating expense totals');
+has(backend, /perHari\[tanggalSetoran\]\.profit \+= profit/, 'Daily profit must be calculated from each sold item and its actual cost price');
+has(frontend, /\(laporan\.perHari \|\| \[\]\)\.forEach/, 'Profit dashboard must use exact daily profit data from the report');
+lacks(frontend, /avgMargin/, 'Profit dashboard must not estimate each day using the whole-period average margin');
 
 
 const mapperStart = backend.indexOf('function mapSetoran(');
