@@ -2428,7 +2428,7 @@ async function loadAbsensi() { await loadTabData('absensi'); render(); }
 async function loadBonusAntar() { await loadTabData('bonus-antar'); render(); }
 async function loadHariEfektif() {
   const el = $('[data-he-bulan]'); const bulan = el ? el.value : monthISO();
-  S.hariEfektif = await apiCached('getHariEfektif', { token: S.token, bulan }, 'hariEfektif_' + bulan, 24 * 60 * 60 * 1000, { persist: true });
+  S.hariEfektif = await apiCached('getHariEfektif', { token: S.token, bulan }, 'hariEfektif_' + bulan, 60 * 1000, { persist: false });
   render();
 }
 async function loadPayroll() {
@@ -2437,8 +2437,8 @@ async function loadPayroll() {
   try {
     S.payrollBulan = bulan;
     const res = await Promise.all([
-      apiCached('rekapPayroll', { token: S.token, bulan }, 'payroll_' + bulan, 24 * 60 * 60 * 1000, { persist: true }),
-      apiCached('getPayrollHistory', { token: S.token, filter: {} }, 'payrollHistory', 24 * 60 * 60 * 1000, { persist: true })
+      apiCached('rekapPayroll', { token: S.token, bulan }, 'payroll_' + bulan, 60 * 1000, { persist: false }),
+      apiCached('getPayrollHistory', { token: S.token, filter: {} }, 'payrollHistory', 60 * 1000, { persist: false })
     ]);
     S.payrollData = res[0]; S.payrollHistory = res[1];
   }
@@ -2454,7 +2454,7 @@ async function loadAnalisisPerforma() {
   try {
     const ids = S.analisisSelectedIds || [];
     const payload = { range: S.analisisRange, groupBy: S.analisisGroupBy, ids };
-    S.analisisPerforma = await apiCached('getAnalisisPerforma', { token: S.token, ...payload }, 'analisis_' + JSON.stringify(payload), 24 * 60 * 60 * 1000, { persist: true });
+    S.analisisPerforma = await apiCached('getAnalisisPerforma', { token: S.token, ...payload }, 'analisis_' + JSON.stringify(payload), 60 * 1000, { persist: false });
     if (!ids.length && S.analisisPerforma.selectedIds) S.analisisSelectedIds = S.analisisPerforma.selectedIds;
   } catch (e) { toast(e.message, 'error'); }
   finally { hideLoader(); render(); setTimeout(() => ensureChartJs().then(renderAnalisisCharts).catch(() => toast('Grafik gagal dimuat. Periksa koneksi internet.', 'error')), 80); }
@@ -2626,7 +2626,7 @@ async function applySetoranFilter() {
   localStorage.setItem('setoranFilter', JSON.stringify(S._setoranFilter));
   S._pageSetoran = 1;
   showLoader();
-  try { S.setoran = await apiCached('getSetoranList', { token: S.token, filter: S._setoranFilter }, 'setoran_' + JSON.stringify(S._setoranFilter), 24 * 60 * 60 * 1000, { persist: true }); toast('Filter diterapkan', 'success'); }
+  try { S.setoran = await apiCached('getSetoranList', { token: S.token, filter: S._setoranFilter }, 'setoran_' + JSON.stringify(S._setoranFilter), 60 * 1000, { persist: false }); toast('Filter diterapkan', 'success'); }
   catch (e) { toast(e.message, 'error'); }
   finally { hideLoader(); render(); }
 }
@@ -3184,8 +3184,8 @@ async function loadLaporan() {
   showLoader();
   try {
     const [laporan, saldo] = await Promise.all([
-      apiCached('getLaporan', { token: S.token, filter: { dari, sampai } }, 'laporan_' + (dari || 'default') + '_' + (sampai || 'default'), 24 * 60 * 60 * 1000, { persist: true }),
-      apiCached('getSaldoSupplier', { token: S.token }, 'saldoSupplier', 24 * 60 * 60 * 1000, { persist: true })
+      apiCached('getLaporan', { token: S.token, filter: { dari, sampai } }, 'laporan_' + (dari || 'default') + '_' + (sampai || 'default'), 60 * 1000, { persist: false }),
+      apiCached('getSaldoSupplier', { token: S.token }, 'saldoSupplier', 60 * 1000, { persist: false })
     ]);
     S.laporan = laporan; S.saldoSupplier = saldo;
   } catch (e) { toast(e.message, 'error'); }
