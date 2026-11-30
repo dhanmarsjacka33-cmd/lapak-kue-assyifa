@@ -86,6 +86,7 @@ const ROUTES = {
   addSetoranPembelianSusulan: p => apiAddSetoranPembelianSusulan(p.token, p.payload),
   approveSetoran: p => apiApproveSetoran(p.token, p.id),
   rejectSetoran: p => apiRejectSetoran(p.token, p.id, p.reason),
+  reopenRejectedSetoran: p => apiReopenRejectedSetoran(p.token, p.id),
   editSetoran: p => apiEditSetoran(p.token, p.id, p.updates),
   getKas: p => apiGetKas(p.token, p.limit),
   addKas: p => apiAddKas(p.token, p.item),
@@ -2974,6 +2975,42 @@ function apiRejectSetoran(token, idSetoran, reason) {
   }
   return { success: false, message: 'Setoran tidak ditemukan.' };
 }
+function apiReopenRejectedSetoran(token, idSetoran) {
+  const sess = requireRole(token, ['admin']);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) return { success:false, message:'Sistem sibuk. Coba lagi.' };
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName('Setoran');
+    if (!hasHeaders(sheet, ['id','status','tanggal','lapakId','catatan','editHistory'])) return { success:false, message:'Struktur Setoran belum mendukung pengajuan ulang. Tidak ada perubahan.' };
+    const data = sheet.getDataRange().getValues(), h = data[0];
+    const iId=h.indexOf('id'), iStatus=h.indexOf('status'), iDate=h.indexOf('tanggal'), iLocked=h.indexOf('locked'), iHistory=h.indexOf('editHistory');
+    for (let i=1;i<data.length;i++) {
+      if (String(data[i][iId]) !== String(idSetoran)) continue;
+      if (String(data[i][iStatus]) !== 'rejected') return {success:false,message:'Hanya laporan yang berstatus Ditolak yang dapat diajukan ulang.'};
+      if (iLocked>=0 && (data[i][iLocked]===true || String(data[i][iLocked]).toLowerCase()==='true')) return {success:false,message:'Setoran terkunci. Buka kunci periode terlebih dahulu.'};
+      const tanggal=formatDate(data[i][iDate]);
+      if (isPeriodeLocked(tanggal)) return {success:false,message:'Periode laporan ini terkunci. Buka kunci periode terlebih dahulu.'};
+      const linkedPayments=getSheetData('BayarTitipanKaryawan').filter(p=>String(p.setoranId||'')===String(idSetoran)&&String(p.status||'Active')==='Active');
+      if (linkedPayments.length) return {success:false,message:'Laporan tidak dapat diajukan ulang karena ada pembayaran supplier yang sudah dialihkan ke laporan berikutnya. Pembayaran tersebut harus tetap utuh agar tidak tercatat dua kali.'};
+      const row=i+1, previousHistory=sheet.getRange(row,iHistory+1).getValue();
+      const entry=formatDateTime(new Date())+' by '+sess.username+': REOPEN rejected setoran '+idSetoran+' for admin review';
+      const journal=beginWriteJournal(['Setoran']);
+      try {
+        journalSetValue(journal,sheet,row,iStatus+1,'pending');
+        journalSetValue(journal,sheet,row,iHistory+1,(previousHistory?previousHistory+' || ':'')+entry);
+      } catch(writeError) {
+        try { rollbackWriteJournal(journal); }
+        catch(rollbackError) { console.error('Gagal rollback pengajuan ulang setoran:',rollbackError.message); return {success:false,message:'Pengajuan ulang gagal dan pemulihan otomatis tidak sepenuhnya berhasil. Hentikan proses dan minta pemeriksaan admin. Detail: '+writeError.message+' | '+rollbackError.message}; }
+        _clearSheetCache(); return {success:false,message:'Pengajuan ulang gagal. Perubahan telah dibatalkan: '+writeError.message};
+      }
+      _clearSheetCache();
+      return {success:true,message:'Laporan kembali ke Menunggu Pemeriksaan. Rincian penjualan, stok, dan tagihan supplier tetap memakai data semula.'};
+    }
+    return {success:false,message:'Setoran tidak ditemukan.'};
+  } finally { lock.releaseLock(); }
+}
+
 function apiEditSetoran(token, idSetoran, updates) {
   const sess = requireRole(token, ['admin']);
   const lock = LockService.getScriptLock();

@@ -234,11 +234,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=8\.7/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=8\.7/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=8\.7" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v26/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=8\.7/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=8\.8/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=8\.8/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=8\.8" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v27/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=8\.8/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -284,6 +284,19 @@ has(frontend, /Ringkasan Hari Ini[\s\S]*?Perlu Perhatian[\s\S]*?Akses Cepat[\s\S
 has(frontend, /data-tab="konsinyasi"/, 'Admin home must provide a direct route to supplier obligations');
 has(frontend, /recentKas\.slice\(0, 5\)/, 'Admin home must limit recent cash activity to five entries');
 
+
+has(backend, /reopenRejectedSetoran: p => apiReopenRejectedSetoran\(p\.token, p\.id\)/, 'Rejected setoran must expose an admin-only reopen route');
+has(backend, /function apiReopenRejectedSetoran\(token, idSetoran\)/, 'Rejected setoran reopen API must exist');
+has(backend, /String\(data\[i\]\[iStatus\]\) !== 'rejected'/, 'Only rejected setoran may be reopened');
+has(backend, /linkedPayments\.length/, 'Reopening must not disrupt supplier payments already carried forward');
+has(backend, /Rincian penjualan, stok, dan tagihan supplier tetap memakai data semula/, 'Reopening must preserve existing sale, stock, and supplier invoice records');
+has(frontend, /reopen-rejected-setoran/, 'Rejected setoran history must offer a safe re-review action');
+has(frontend, /async function reopenRejectedSetoran\(id\)/, 'Admin must confirm before reopening a rejected setoran');
+has(frontend, /Koreksi angka/, 'Rejected setoran history must allow correction of settlement figures');
+has(indexHtml, /app\.js\?v=8\.8/, 'Main app must request the rejected-setoran correction UI version');
+has(testingHtml, /app\.js\?v=8\.8/, 'Testing page must request the rejected-setoran correction UI version');
+has(serviceWorker, /kueassyifa-v27/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
+has(serviceWorker, /app\.js\?v=8\.8/, 'Service worker must preload the rejected-setoran correction UI version');
 
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
