@@ -113,7 +113,7 @@ has(frontend, /QRIS/, 'Frontend must display QRIS as a payment method');
 has(frontend, /Tunai yang diserahkan karyawan/, 'Frontend must show net cash handed over by employee');
 has(frontend, /Titipan dibayar Tunai \(informasi\)/, 'Supplier payment must be shown as informational, not a deduction');
 
-has(backend, /\['id','status','totalTunai','totalQris','pengeluaran','lapakId'/, 'Approval preflight must require gross cash and operating expense fields');
+has(backend, /\['id','status','totalSistem','totalTunai','totalQris','pengeluaran','lapakId'/, 'Approval preflight must require system sales, gross cash and operating expense fields');
 if (/data-f="uangDisetor"/.test(frontend)) throw new Error('Admin edit form must not expose legacy net-deposit field when ledger uses gross cash and separate expenses');
 
 // Carry-over visibility must match the backend's all-unlinked-payment calculation.
@@ -212,11 +212,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\\.js\\?v=8\\.0/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\\.js\\?v=8\\.0/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\\.js\\?v=8\\.0" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v19/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\\.js\\?v=8\\.0/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=8\.3/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=8\.3/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=8\.3" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v22/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=8\.3/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -225,7 +225,7 @@ has(backend, /if\(row\.setoranId\) return \{success:false,message:'Laporan lapak
 
 // New supplier reporting and setoran accounting rules.
 if (/Masih ada tagihan titip jual yang belum dibayar/.test(backend)) throw new Error('Unpaid supplier invoices must not block daily settlement submission');
-has(backend, /\['Pending','Bayar'\]\.includes\(String\(draft\.status\)\)/, 'Submitted supplier report may remain unpaid and pending');
+has(backend, /expectedRemainingUtang > 0 \? String\(draft\.status\) === 'Pending' : String\(draft\.status\) === 'Bayar'/, 'Submitted supplier report must retain pending status until its reconciled balance reaches zero');
 has(backend, /totalTitipanDibayar = totalTitipanTunai \+ totalTitipanQris \+ totalTitipanTransfer/, 'Supplier payments must be included in setoran reconciliation');
 has(backend, /totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Setoran variance must include supplier payments and operating expenses');
 has(backend, /const expectedRemainingUtang = Math\.max\(0, expectedUtang - \(paidAmountByDraftId\[String\(draft\.id\)\] \|\| 0\)\)/, 'Final settlement must validate supplier draft against remaining debt after partial payments');
@@ -249,19 +249,34 @@ for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-
 
 
 // Admin home simplification: surface actionable summaries and keep the landing screen concise.
-has(frontend, /Ringkasan Hari Ini[\\s\\S]*?Perlu Perhatian[\\s\\S]*?Akses Cepat[\\s\\S]*?Kas Terbaru/, 'Admin home must show a clear follow-up panel and concise sections');
+has(frontend, /Ringkasan Hari Ini[\s\S]*?Perlu Perhatian[\s\S]*?Akses Cepat[\s\S]*?Kas Terbaru/, 'Admin home must show a clear follow-up panel and concise sections');
 has(frontend, /data-tab="konsinyasi"/, 'Admin home must provide a direct route to supplier obligations');
 has(frontend, /recentKas\.slice\(0, 5\)/, 'Admin home must limit recent cash activity to five entries');
 
-\n// Admin setoran clarity: pending actions and historical outcomes are visibly separated.
-has(frontend, /Menunggu Pemeriksaan[\\s\\S]*?Tolak Setoran[\\s\\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
+
+// Admin setoran clarity: pending actions and historical outcomes are visibly separated.
+has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
 has(frontend, /pageApproved/, 'Accepted settlements must have a dedicated history group');
 has(frontend, /pageRejected/, 'Rejected settlements must have a dedicated history group');
 has(frontend, /Lihat alasan dan detail/, 'Rejected settlement history must provide access to its details');
 
-\n// Customer order screen: make order status counts and history visibility explicit.
+
+// Customer order screen: make order status counts and history visibility explicit.
 for (const token of ['countDipesan', 'countSiap', 'countSelesai', 'countBatal']) {
   has(frontend, new RegExp(token), 'Customer orders must summarize each operational status: ' + token);
 }
 has(frontend, /Tampilkan Riwayat/, 'Customer orders must clearly label the history toggle');
 has(frontend, /Sembunyikan Riwayat/, 'Customer orders must explain how to hide completed history');
+
+
+// Admin supplier balance UI: distinguish outstanding obligations from paid history.
+has(frontend, /Total Tagihan Belum Dibayar/, 'Supplier page must label outstanding balances clearly');
+has(frontend, /Total tercatat sudah dibayar/, 'Supplier page must separate paid history from outstanding balances');
+has(frontend, /Tagihan yang Perlu Dibayar/, 'Supplier page must group payable supplier invoices explicitly');
+has(frontend, /Rincian Tagihan/, 'Supplier page must use an explicit invoice detail action');
+has(frontend, /Proses Pembayaran/, 'Supplier page must use an explicit payment action');
+has(frontend, /statusLabel = belumDibayar \? 'Belum dibayar' : item\.status === 'Bayar' \? 'Lunas'/, 'Supplier transaction history must translate internal states into clear labels');
+has(frontend, /Riwayat Pembayaran/, 'Supplier page must provide a direct route to payment history');
+has(backend, /pendingCount: 0, totalDibayar: 0, countDibayar: 0/, 'Supplier balance summary must expose pending and paid totals separately');
+has(backend, /if \(k\.status === 'Pending'\)/, 'Supplier balance must calculate outstanding invoices from pending rows');
+has(backend, /else if \(k\.status === 'Bayar'\)/, 'Supplier balance must calculate paid history from paid rows');

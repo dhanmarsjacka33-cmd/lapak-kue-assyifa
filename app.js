@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v6.7 — Menu Admin Disederhanakan */
+/* Kue As-Syifa POS v8.3 — Ringkasan Tagihan Supplier */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
@@ -1292,28 +1292,62 @@ function tabDashboardProfit() {
 // ============================================
 function tabKonsinyasi() {
   const saldo = S.saldoSupplier || [], list = S.konsinyasi || [];
-  const totalUtang = saldo.reduce((s, x) => s + (x.pending || 0), 0);
-  let html = `<h3 class="card-title">${ico('truck')} Titip Jual</h3>
-    <div class="hero hero-amber"><div class="hero-label">Total Tagihan Gabungan Semua Lapak</div><div class="hero-value">${fmtRp(totalUtang)}</div><div class="hero-sub">Satu pembayaran untuk setiap supplier, mencakup semua lapak</div></div>
-    <h3 class="card-title">${ico('list')} Tagihan per Supplier</h3><div class="field mb-2"><input type="search" class="input" data-bill-supplier-search placeholder="Cari supplier..." autocomplete="off"></div>`;
-  const withPending = saldo.filter(s => s.pending > 0);
-  if (!withPending.length) html += '<div class="empty"><p>Tidak ada utang pending.</p></div>';
-  else html += withPending.map(s => `<div class="card" data-bill-supplier-row data-search="${esc(String(s.nama||'').toLocaleLowerCase('id-ID'))}"><div class="row-between mb-3"><div style="min-width:0;flex:1"><strong>${esc(s.nama)}</strong><div class="text-xs text-gray mt-1">${s.tipeTransaksi === 'TitipJual' ? '<span class="badge badge-warn" style="font-size:9px">TITIP</span>' : '<span class="badge badge-gray" style="font-size:9px">BELI</span>'} ${s.pendingCount} transaksi</div></div><div class="text-sm font-bold text-red">${fmtRp(s.pending)}</div></div><div class="row" style="gap:8px"><button class="btn btn-ghost btn-sm" data-act="detail-konsinyasi" data-id="${esc(s.supplierId)}" style="flex:1">Detail</button><button class="btn btn-success btn-sm" data-act="bayar-supplier" data-id="${esc(s.supplierId)}" style="flex:1">Bayar</button></div></div>`).join('');
-  html += '<div class="empty" data-bill-supplier-empty hidden><p>Supplier tidak ditemukan.</p></div>';
-  html += `<div class="divider"></div><h3 class="card-title">${ico('file')} Riwayat Transaksi</h3>`;
-  if (!list.length) html += '<div class="empty"><p>Belum ada transaksi.</p></div>';
-  else html += list.slice(0, 30).map(k => `
-    <div class="list-item">
-      <div class="list-item-main">
-        <div class="list-item-title">${esc(k.nama)} · ${k.qtyLaku} pcs</div>
-        <div class="list-item-sub">${esc(k.supplierNama)} · ${esc(k.tanggal)}</div>
+  const totalUtang = saldo.reduce((sum, item) => sum + (Number(item.pending) || 0), 0);
+  const totalDibayar = saldo.reduce((sum, item) => sum + (Number(item.totalDibayar) || 0), 0);
+  const supplierPerluBayar = saldo.filter(item => Number(item.pending) > 0).length;
+  const jumlahTagihanPending = saldo.reduce((sum, item) => sum + (Number(item.pendingCount) || 0), 0);
+  const withPending = saldo.filter(item => Number(item.pending) > 0);
+
+  let html = `<div class="row-between mb-3">
+      <h3 class="card-title" style="margin:0">${ico('truck')} Titip Jual & Tagihan Supplier</h3>
+      <button class="btn btn-ghost btn-sm" data-act="tab" data-tab="riwayat-bayar-supplier">Riwayat Pembayaran</button>
+    </div>
+    <div class="hero hero-amber">
+      <div class="hero-label">Total Tagihan Belum Dibayar</div>
+      <div class="hero-value">${fmtRp(totalUtang)}</div>
+      <div class="hero-sub">${supplierPerluBayar} supplier · ${jumlahTagihanPending} baris tagihan dari seluruh lapak</div>
+    </div>
+    <div class="row mb-3" style="gap:8px;flex-wrap:wrap">
+      <div class="card" style="flex:1;min-width:140px"><div class="text-xs text-gray">Supplier perlu dibayar</div><div class="text-xl font-bold">${supplierPerluBayar}</div><div class="text-xs text-gray">dengan tagihan tersisa</div></div>
+      <div class="card" style="flex:1;min-width:140px"><div class="text-xs text-gray">Total tercatat sudah dibayar</div><div class="text-lg font-bold text-green">${fmtRp(totalDibayar)}</div><div class="text-xs text-gray">riwayat invoice berstatus lunas</div></div>
+    </div>
+    <h3 class="card-title">${ico('list')} Tagihan yang Perlu Dibayar</h3>
+    <p class="text-xs text-gray mb-2">Nilai di bawah adalah sisa tagihan berstatus belum dibayar. Pembayaran supplier tetap dicatat satu kali untuk seluruh lapak supplier tersebut.</p>
+    <div class="field mb-2"><input type="search" class="input" data-bill-supplier-search placeholder="Cari nama supplier..." autocomplete="off"></div>`;
+  if (!withPending.length) html += '<div class="empty"><p>Tidak ada tagihan yang perlu dibayar.</p></div>';
+  else html += withPending.map(item => `<div class="card" data-bill-supplier-row data-search="${esc(String(item.nama || '').toLocaleLowerCase('id-ID'))}">
+      <div class="row-between mb-3">
+        <div style="min-width:0;flex:1">
+          <strong>${esc(item.nama)}</strong>
+          <div class="text-xs text-gray mt-1">${item.tipeTransaksi === 'TitipJual' ? '<span class="badge badge-warn" style="font-size:9px">TITIP JUAL</span>' : '<span class="badge badge-gray" style="font-size:9px">BELI PUTUS</span>'} · ${Number(item.pendingCount) || 0} tagihan belum dibayar</div>
+          ${Number(item.totalDibayar) > 0 ? `<div class="text-xs text-green mt-1">Riwayat dibayar: ${fmtRp(item.totalDibayar)}</div>` : ''}
+        </div>
+        <div class="text-right"><div class="text-xs text-gray">Sisa tagihan</div><div class="text-sm font-bold text-red">${fmtRp(item.pending)}</div></div>
       </div>
-      <div class="text-right">
-        <div class="text-sm font-bold ${k.status === 'Pending' ? 'text-red' : 'text-green'}">${fmtRp(k.utang)}</div>
-        <span class="badge ${k.status === 'Pending' ? 'badge-warn' : 'badge-success'}" style="margin-top:4px">${esc(k.status)}</span>
-          ${k.status === 'Pending' ? `<button class="btn btn-ghost btn-sm mt-2" data-act="edit-konsinyasi" data-id="${esc(k.id)}">Edit</button>` : ''}
+      <div class="row" style="gap:8px">
+        <button class="btn btn-ghost btn-sm" data-act="detail-konsinyasi" data-id="${esc(item.supplierId)}" style="flex:1">Rincian Tagihan</button>
+        <button class="btn btn-success btn-sm" data-act="bayar-supplier" data-id="${esc(item.supplierId)}" style="flex:1">Proses Pembayaran</button>
       </div>
     </div>`).join('');
+  html += '<div class="empty" data-bill-supplier-empty hidden><p>Supplier tidak ditemukan.</p></div>';
+  html += `<div class="divider"></div><div class="row-between mb-2"><h3 class="card-title" style="margin:0">${ico('file')} Riwayat Transaksi</h3><span class="text-xs text-gray">Maksimal 30 terbaru</span></div>`;
+  if (!list.length) html += '<div class="empty"><p>Belum ada transaksi.</p></div>';
+  else html += list.slice(0, 30).map(item => {
+    const belumDibayar = item.status === 'Pending';
+    const statusLabel = belumDibayar ? 'Belum dibayar' : item.status === 'Bayar' ? 'Lunas' : item.status;
+    return `<div class="list-item">
+      <div class="list-item-main">
+        <div class="list-item-title">${esc(item.nama)} · ${Number(item.qtyLaku) || 0} pcs</div>
+        <div class="list-item-sub">${esc(item.supplierNama)} · ${esc(item.tanggal)}</div>
+        ${!belumDibayar && item.bayarAt ? `<div class="text-xs text-gray mt-1">Dibayar ${esc(item.bayarAt)}${item.bayarBy ? ' oleh ' + esc(item.bayarBy) : ''}</div>` : ''}
+      </div>
+      <div class="text-right">
+        <div class="text-sm font-bold ${belumDibayar ? 'text-red' : 'text-green'}">${fmtRp(item.utang)}</div>
+        <span class="badge ${belumDibayar ? 'badge-warn' : 'badge-success'}" style="margin-top:4px">${esc(statusLabel)}</span>
+        ${belumDibayar ? `<button class="btn btn-ghost btn-sm mt-2" data-act="edit-konsinyasi" data-id="${esc(item.id)}">Koreksi Detail</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
   return html;
 }
 
