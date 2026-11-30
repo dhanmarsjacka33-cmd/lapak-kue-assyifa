@@ -822,7 +822,7 @@ function tabSetoran() {
           <div class="row-between text-gray"><span>Tunai</span><span>${fmtRp(s.totalTunai)}</span></div>
           <div class="row-between text-gray"><span>QRIS</span><span>${fmtRp(s.totalQris)}</span></div><div class="row-between text-gray"><span>Transfer</span><span>${fmtRp(s.totalTransfer || 0)}</span></div>
           <div class="row-between text-red"><span>Pengeluaran operasional</span><span>- ${fmtRp(s.pengeluaran)}</span></div>
-          <div class="row-between text-gray"><span>Pembayaran titipan supplier</span><span>- ${fmtRp(s.totalTitipan)}</span></div>
+          <div class="row-between text-gray"><span>Pembayaran supplier (termasuk tagihan sebelumnya)</span><span>- ${fmtRp(s.totalTitipan)}</span></div>
           <div class="row-between text-gray"><span>Tunai diserahkan karyawan</span><span>${fmtRp(s.uangDisetor)}</span></div>
           <div class="row-between text-green font-bold" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span>Total penerimaan Owner</span><span>${fmtRp(s.expectedSetoran)}</span></div>
         </div>
