@@ -237,7 +237,7 @@ const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 has(indexHtml, /app\.js\?v=8\.6/, 'Main app must request the new frontend asset version');
 has(testingHtml, /app\.js\?v=8\.6/, 'Testing page must request the new frontend asset version');
 has(testingHtml, /<script src="app\.js\?v=8\.6" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v25/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /kueassyifa-v26/, 'Service worker cache must be invalidated for the new release');
 has(serviceWorker, /app\.js\?v=8\.6/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
@@ -259,7 +259,12 @@ has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !S
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
-has(frontend, /Bagian ini opsional, bukan syarat kirim laporan utama/, 'Supplier draft preparation must be clearly optional for daily report submission');
+has(frontend, /Tagihan supplier dibuat otomatis/, 'Daily report must create supplier invoices automatically without requiring supplier-by-supplier preparation');
+has(frontend, /Tidak perlu mengisi atau menyiapkan supplier satu per satu/, 'Supplier-by-supplier preparation must not be required to submit the main report');
+has(frontend, /const pengeluaranTotal = \$\$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must collect all expense rows before confirmation');
+assert.doesNotMatch(frontend, /const pengeluaranTotal = \$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must not call reduce on a single DOM element');
+has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/, 'All recap items must be retained and sorted with supplier consignment cakes first');
+has(frontend, /\$\{rekapItems\.map\(it =>/, 'Recap must render the full sorted distribution list');
 has(backend, /Supplier boleh dibayar setelah laporan dikirim/, 'Backend must permit reporting before supplier payment is completed');
 has(backend, /status:'Pending'/, 'Unpaid supplier invoices created during report submission must remain pending');
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
