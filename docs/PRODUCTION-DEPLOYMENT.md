@@ -24,7 +24,7 @@ Workflow hanya menerbitkan file frontend yang diperlukan (HTML, JS, CSS, konfigu
 
 ### C. Siapkan secrets untuk GAS produksi (hanya bila ingin deploy backend otomatis)
 
-Di **Settings → Environments → production → Environment secrets**, tambahkan:
+Di **Settings → Environments → production → Environment secrets**, tambahkan (environment ini digunakan oleh job deploy GAS):
 
 - `GAS_PRODUCTION_SCRIPT_ID`: Script ID project GAS produksi.
 - `GAS_PRODUCTION_DEPLOYMENT_ID`: ID deployment Web App produksi yang sudah digunakan.
@@ -53,4 +53,4 @@ Frontend dan backend dipisahkan: perubahan frontend PR #68 hanya memerlukan `dep
 - Deployment GAS menggunakan Script ID dan deployment ID yang disimpan sebagai environment secrets.
 - Workflow memperbarui file `code.gs` pada project GAS yang ditentukan; pastikan Script ID benar sebelum memberi persetujuan.
 - Jika secrets belum disiapkan atau salah, job GAS akan gagal dan tidak akan melakukan deployment yang berhasil.
-- Perubahan pada pengaturan Environment dan Pages tetap harus dilakukan manual oleh pemilik repository satu kali. Workflow tidak dapat mengaktifkan proteksi reviewer atau mengganti sumber Pages dari dalam repository.
+- Perubahan pada pengaturan Environment dan Pages tetap harus dilakukan manual oleh pemilik repository satu kali. Pastikan reviewer aktif di environment `github-pages` dan `production`. Workflow tidak dapat mengaktifkan proteksi reviewer atau mengganti sumber Pages dari dalam repository.
