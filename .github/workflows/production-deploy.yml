@@ -1,29 +1,20 @@
-name: Lapak Kue - Deploy Production (Approval Required)
+name: Lapak Kue - Deploy Frontend Production
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      deploy_frontend:
-        description: "Deploy frontend to GitHub Pages"
-        required: true
-        type: boolean
-        default: true
-      deploy_gas:
-        description: "Deploy code.gs to the production Google Apps Script"
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: lapak-kue-production
+  group: lapak-kue-pages-production
   cancel-in-progress: false
 
 jobs:
   validate:
-    name: Validate release
+    name: Validate frontend release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -34,10 +25,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Check syntax and regression tests
+      - name: Check frontend syntax and regression tests
         run: |
-          cp code.gs /tmp/code.gs.js
-          node --check /tmp/code.gs.js
           node --check app.js
           node --check sw.js
           node tests/static-regression.test.js
@@ -45,7 +34,6 @@ jobs:
   deploy-pages:
     name: Deploy frontend to GitHub Pages
     needs: validate
-    if: inputs.deploy_frontend == true
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -73,39 +61,3 @@ jobs:
       - name: Publish GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-  deploy-gas:
-    name: Deploy backend to production GAS
-    needs: validate
-    if: inputs.deploy_gas == true
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Check production credentials
-        env:
-          SCRIPT_ID: ${{ secrets.GAS_PRODUCTION_SCRIPT_ID }}
-          DEPLOYMENT_ID: ${{ secrets.GAS_PRODUCTION_DEPLOYMENT_ID }}
-          CLASPRC_JSON: ${{ secrets.GAS_PRODUCTION_CLASPRC_JSON }}
-        run: |
-          test -n "$SCRIPT_ID" || (echo "::error::Missing GAS_PRODUCTION_SCRIPT_ID environment secret"; exit 1)
-          test -n "$DEPLOYMENT_ID" || (echo "::error::Missing GAS_PRODUCTION_DEPLOYMENT_ID environment secret"; exit 1)
-          test -n "$CLASPRC_JSON" || (echo "::error::Missing GAS_PRODUCTION_CLASPRC_JSON environment secret"; exit 1)
-      - name: Update production Apps Script deployment
-        env:
-          SCRIPT_ID: ${{ secrets.GAS_PRODUCTION_SCRIPT_ID }}
-          DEPLOYMENT_ID: ${{ secrets.GAS_PRODUCTION_DEPLOYMENT_ID }}
-          CLASPRC_JSON: ${{ secrets.GAS_PRODUCTION_CLASPRC_JSON }}
-        run: |
-          npm install --global @google/clasp
-          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
-          mkdir gas-production
-          cd gas-production
-          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
-          clasp pull
-          cp ../code.gs ./code.gs
-          clasp push --force
-          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "Lapak Kue Assyifa PRODUCTION - ${GITHUB_SHA}"
