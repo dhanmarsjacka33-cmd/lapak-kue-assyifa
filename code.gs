@@ -2872,16 +2872,14 @@ function apiApproveSetoran(token, idSetoran) {
     if (iTotalSistem < 0 || iPengeluaran < 0) {
       return { success:false, message:'Kolom totalSistem/pengeluaran belum tersedia. Setoran tidak disetujui dan tidak ada perubahan.' };
     }
-    let rowIdx = -1, totalPenjualan = 0, totalTunai = 0, qris = 0, transfer = 0, pengeluaranOperasional = 0, lapakId = '', userId = '', tanggal = '';
+    let rowIdx = -1, totalTunai = 0, qris = 0, transfer = 0, lapakId = '', userId = '', tanggal = '';
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][iId]) === String(idSetoran)) {
         if (data[i][iStatus] === 'approved') return { success: false, message: 'Setoran sudah disetujui.' };
         if (data[i][iStatus] === 'rejected') return { success: false, message: 'Setoran sudah ditolak.' };
-        totalPenjualan = Number(data[i][iTotalSistem]) || 0;
         totalTunai = Number(data[i][iTunai]) || 0;
         qris = Number(data[i][iQris]) || 0;
         transfer = iTransfer >= 0 ? Number(data[i][iTransfer]) || 0 : 0;
-        pengeluaranOperasional = Number(data[i][iPengeluaran]) || 0;
         lapakId = data[i][iLapak];
         userId = data[i][h.indexOf('userId')];
         tanggal = formatDate(data[i][h.indexOf('tanggal')]);
