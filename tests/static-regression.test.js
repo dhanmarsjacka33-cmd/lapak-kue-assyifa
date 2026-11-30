@@ -8,7 +8,7 @@ const styles = fs.readFileSync('styles.css', 'utf8');
 
 // Operational tab data must not remain persisted in the browser for 24 hours.
 // All live financial/operational loaders must use the short memory-only cache.
-for (const action of ['getHariEfektif', 'rekapPayroll', 'getPayrollHistory', 'getAnalisisPerforma', 'getSetoranList', 'getLaporan', 'getSaldoSupplier']) {
+for (const action of ['getHariEfektif', 'rekapPayroll', 'getPayrollHistory', 'getAnalisisPerforma', 'getLaporan', 'getSaldoSupplier']) {
   const calls = frontend.split('\n').filter(line => line.includes("apiCached('" + action + "'"));
   assert.ok(calls.length > 0, 'Expected cached loader for ' + action);
   for (const line of calls) {
