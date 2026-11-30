@@ -2117,6 +2117,14 @@ function apiSaveRekapDraft(token, payload) {
 // ============================================================
 //  SUBMIT REKAP (dengan bayar titipan + carry-over)
 // ============================================================
+function getRejectedSetoranIdMap_(lapakId) {
+  const rejectedIds = {};
+  getSheetData('Setoran').forEach(s => {
+    if (s.status === 'rejected' && String(s.lapakId) === String(lapakId)) rejectedIds[String(s.id)] = true;
+  });
+  return rejectedIds;
+}
+
 function apiSubmitRekap(token, payload) {
   const sess = requireRole(token, ['karyawan']);
   const tgl = (payload && payload.tanggal) || todayStr();
@@ -2174,9 +2182,10 @@ function apiSubmitRekap(token, payload) {
   }
 
   // v5.11 — Feature A: Ambil SEMUA bayar titipan yang belum ter-link (carry-over bila bayar setelah submit)
+  let rejectedSetoranIds = getRejectedSetoranIdMap_(sess.lapakId);
   let bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b =>
     String(b.lapakId) === String(sess.lapakId) &&
-    (!b.setoranId || b.setoranId === '') &&
+    (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) &&
     String(b.status || 'Active') === 'Active'
   );
   // Pembayaran supplier adalah metadata metode pembayaran, bukan potongan kedua dari penerimaan karyawan.
@@ -2194,7 +2203,9 @@ function apiSubmitRekap(token, payload) {
     // bersamaan dengan submit tidak tertinggal dari perhitungan maupun tautan setoran.
     // Cache lokal eksekusi harus dibuang agar pembacaan ini benar-benar membaca sheet terbaru.
     _clearSheetCache('BayarTitipanKaryawan');
-    bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '') && String(b.status || 'Active') === 'Active');
+    _clearSheetCache('Setoran');
+    rejectedSetoranIds = getRejectedSetoranIdMap_(sess.lapakId);
+    bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) && String(b.status || 'Active') === 'Active');
     const totalTitipanTunai = bayarTitipanHariIni.filter(b => String(b.metode || 'Tunai') === 'Tunai').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
     const totalTitipanQris = bayarTitipanHariIni.filter(b => String(b.metode || '') === 'QRIS').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
     const totalTitipanTransfer = bayarTitipanHariIni.filter(b => String(b.metode || '') === 'Transfer').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
