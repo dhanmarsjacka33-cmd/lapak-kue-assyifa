@@ -280,3 +280,14 @@ has(frontend, /Riwayat Pembayaran/, 'Supplier page must provide a direct route t
 has(backend, /pendingCount: 0, totalDibayar: 0, countDibayar: 0/, 'Supplier balance summary must expose pending and paid totals separately');
 has(backend, /if \(k\.status === 'Pending'\)/, 'Supplier balance must calculate outstanding invoices from pending rows');
 has(backend, /else if \(k\.status === 'Bayar'\)/, 'Supplier balance must calculate paid history from paid rows');
+
+
+// Supplier invoice detail and payment confirmation use the backend's grouped source breakdown.
+has(frontend, /function renderSupplierDebtDetailRows\(detail\)/, 'Supplier detail must use a shared renderer for grouped invoice rows');
+has(frontend, /sourceBreakdown \|\| item\.lapakBreakdown/, 'Supplier detail must read the backend source breakdown');
+has(frontend, /source\.tanggal/, 'Supplier detail must show the source transaction date');
+has(frontend, /source\.lapakNama/, 'Supplier detail must show the source outlet');
+has(frontend, /Konfirmasi Pembayaran Supplier/, 'Supplier payment must have an explicit confirmation screen');
+has(frontend, /seluruh tagihan berstatus belum dibayar milik supplier ini, dari semua lapak/, 'Payment confirmation must disclose that all pending supplier invoices across outlets are paid together');
+has(frontend, /Konfirmasi '\s*\+ fmtRp\(detail\.total\)/, 'Payment confirmation must display the payable total');
+has(frontend, /S\.riwayatBayarSupplier = await api\('getRiwayatBayarSupplier'/, 'Successful supplier payment must refresh payment history');
