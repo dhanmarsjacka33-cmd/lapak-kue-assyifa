@@ -623,16 +623,6 @@ function renderDropForm(d) {
     </div>`;
 }
 
-function renderSupplierDraftButtons(d) {
-  const groups = new Map();
-  (d.distribusi || []).filter(x => x.tipeTransaksi === 'TitipJual' && x.supplierId).forEach(x => {
-    const id = String(x.supplierId);
-    if (!groups.has(id)) groups.set(id, String(x.supplierNama || id));
-  });
-  return Array.from(groups.entries()).map(([id,nama]) =>
-    '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">Siapkan Laporan ' + esc(nama) + '</button>'
-  ).join('');
-}
 
 function renderRekapForm(d) {
   // Semua produk tetap ditampilkan; kue titipan diletakkan di bagian paling atas.
@@ -1598,8 +1588,6 @@ function handleClick(e) {
   if (a === 'cancel-drop-edit') { if (S.karyawan) S.karyawan.editingDrop = false; return render(); }
   if (a === 'save-drop-edit') return karyawanEditDrop();
   if (a === 'submit-rekap') return doSubmitRekap();
-  if (a === 'prepare-rekap-draft') return prepareRekapDraft();
-  if (a === 'prepare-rekap-supplier') return prepareRekapDraft(id);
   if (a === 'add-peng') return addPengRow();
   if (a === 'del-peng') { const r = e.target.closest('[data-peng-row]'); if (r) r.remove(); return updateSummary(); }
   if (a === 'ajukan-kasbon') return formKasbon(false);
@@ -2141,30 +2129,6 @@ async function karyawanEditDrop() {
     render();
   } catch (e) { toast(e.message, 'error'); }
   finally { if (button && button.isConnected) { button.disabled = false; button.textContent = 'Simpan Perubahan'; } }
-}
-
-async function prepareRekapDraft(supplierId) {
-  if (S.submitting) return;
-  const d = S.karyawan;
-  if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) return toast('Data drop belum tersedia.', 'error');
-  const selected = supplierId ? d.distribusi.filter(x => String(x.supplierId) === String(supplierId) && x.tipeTransaksi === 'TitipJual') : d.distribusi.filter(x => x.tipeTransaksi === 'TitipJual');
-  if (!selected.length) return toast('Tidak ada produk titip jual untuk supplier ini.', 'error');
-  const items = selected.map(x => ({ katalogId:x.katalogId, qtySisa:Math.max(0, Math.min(Number(S.rekap[x.katalogId])||0, Number(x.qtyDrop)||0)) }));
-  S.submitting = true; showLoader();
-  try {
-    const r = await api('saveRekapDraft', {token:S.token, payload:{tanggal:d.tanggal,items}});
-    toast(r.message || 'Tagihan disiapkan.', r.success ? 'success' : 'error');
-    if (r.success) {
-      const [titipan] = await Promise.all([
-        api('getTitipanKaryawan',{token:S.token}),
-        reloadKaryawan()
-      ]);
-      S.titipanKaryawan = titipan || {pending:[],sudahBayar:[]};
-      if (S.tab === 'titipan') updateKaryawanBody();
-      else render();
-    }
-  } catch(e) { toast(e.message,'error'); }
-  finally { hideLoader(); S.submitting = false; }
 }
 
 async function doSubmitRekap() {
