@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v6.6 — Karyawan: Tab Home + Tab Titipan Terpisah */
+/* Kue As-Syifa POS v6.7 — Menu Admin Disederhanakan */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
@@ -2424,60 +2424,60 @@ function renderAnalisisCharts() {
 //  MENU SHEET
 // ============================================
 function showMoreMenu() {
+  // Menu admin dikelompokkan berdasarkan pekerjaan agar fitur harian mudah ditemukan.
   const sections = [
-    { title: 'Operasional Harian', items: [
+    { title: 'Operasional', items: [
       { id:'distribusi', label:'Drop Stok', icon:'boxes' },
       { id:'kartu-stok', label:'Kartu Stok', icon:'boxes' },
       { id:'belanja', label:'Daftar Belanja', icon:'cart' },
       { id:'jadwal', label:'Jadwal Supplier', icon:'cal' },
       { id:'retur', label:'Retur Kue', icon:'return' }
     ]},
-    { title: 'Pesanan & Paket', items: [
-      { id:'template-box', label:'Template Box', icon:'package' },
+    { title: 'Pesanan', items: [
       { id:'pesanan-pelanggan', label:'Pesanan Pelanggan', icon:'shopping-bag' },
       { id:'kalender-pesanan', label:'Kalender Pesanan', icon:'cal' },
-      { id:'pesanan', label:'Pesanan Supplier', icon:'cart' }
+      { id:'pesanan', label:'Pesanan Supplier', icon:'cart' },
+      { id:'template-box', label:'Template Box', icon:'package' }
     ]},
-    { title: 'Master Data', items: [
-      { id:'katalog', label:'Katalog Produk', icon:'box' },
-      { id:'suppliers', label:'Supplier', icon:'truck' },
-      { id:'lapak', label:'Lapak', icon:'store' },
-      { id:'harga-tingkat', label:'Harga Grosir', icon:'tag' },
-      { id:'users', label:'Users', icon:'users' }
-    ]},
-    { title: 'Karyawan & Payroll', items: [
-      { id:'absensi', label:'Rekap Absensi', icon:'clock' },
-      { id:'absensi-hari-ini', label:'Absen Hari Ini', icon:'list' },
-      { id:'payroll', label:'Rekap Payroll', icon:'money' },
-      { id:'setting-payroll', label:'Setting Payroll', icon:'settings' },
-      { id:'kasbon', label:'Kasbon', icon:'money' }
-    ]},
-    { title: 'Analisis', items: [
-      { id:'analisis-performa', label:'Analisis per Kue/Supplier', icon:'pie-chart' },
-      { id:'analytics', label:'Analytics Lengkap', icon:'trending-up' },
-      { id:'dashboard-profit', label:'Dashboard Profit', icon:'trending' },
-      { id:'laporan', label:'Laporan Lengkap', icon:'bar' }
-    ]},
-    { title: 'Titip Jual & Keuangan', items: [
+    { title: 'Keuangan', items: [
       { id:'konsinyasi', label:'Titip Jual', icon:'truck' },
       { id:'riwayat-bayar-supplier', label:'Riwayat Bayar Supplier', icon:'file' },
       { id:'tutup-buku', label:'Tutup Buku', icon:'lock' }
     ]},
-    { title: 'Akun', items: [
+    { title: 'Karyawan', items: [
+      { id:'absensi-hari-ini', label:'Absen Hari Ini', icon:'list' },
+      { id:'absensi', label:'Rekap Absensi', icon:'clock' },
+      { id:'kasbon', label:'Kasbon', icon:'money' },
+      { id:'payroll', label:'Rekap Payroll', icon:'money' },
+      { id:'setting-payroll', label:'Setting Payroll', icon:'settings' }
+    ]},
+    { title: 'Data & Pengaturan', items: [
+      { id:'katalog', label:'Katalog Produk', icon:'box' },
+      { id:'suppliers', label:'Supplier', icon:'truck' },
+      { id:'lapak', label:'Lapak', icon:'store' },
+      { id:'harga-tingkat', label:'Harga Grosir', icon:'tag' },
+      { id:'users', label:'Pengguna & Akses', icon:'users' },
       { id:'profil', label:'Profil & Pengaturan', icon:'user' }
+    ]},
+    { title: 'Laporan & Analisis', items: [
+      { id:'laporan', label:'Laporan Lengkap', icon:'bar' },
+      { id:'analisis-performa', label:'Analisis per Kue/Supplier', icon:'pie-chart' },
+      { id:'analytics', label:'Analytics Lengkap', icon:'trending-up' },
+      { id:'dashboard-profit', label:'Dashboard Profit', icon:'trending' }
     ]}
   ];
-  let body = '<div class="menu-sheet"><input type="text" class="menu-search" placeholder="🔍 Cari menu..." data-menu-search>';
+  let body = '<div class="menu-sheet"><input type="text" class="menu-search" placeholder="🔍 Cari fitur admin..." data-menu-search>';
   sections.forEach(sec => {
     body += '<div data-menu-section><div class="menu-section-title">' + esc(sec.title) + '</div><div class="menu-list">';
     sec.items.forEach(m => {
-      body += '<button class="menu-item" data-m="' + m.id + '" data-menu-label="' + esc(m.label.toLowerCase()) + '">' + ico(m.icon) + '<span class="menu-item-label">' + esc(m.label) + '</span>' + ico('chevron-right', 'menu-item-chevron') + '</button>';
+      body += '<button class="menu-item" data-m="' + m.id + '" data-menu-label="' + esc(m.label.toLowerCase()) + '" aria-label="' + esc(m.label) + '">' + ico(m.icon) + '<span class="menu-item-label">' + esc(m.label) + '</span>' + ico('chevron-right', 'menu-item-chevron') + '</button>';
     });
     body += '</div></div>';
   });
   body += '</div>';
   modal({
-    title: 'Menu Lainnya', body,
+    title: 'Menu Admin',
+    body,
     actions: [{ label: 'Tutup', onClick: c => c() }],
     onMount: (wrap, close) => {
       const searchInput = wrap.querySelector('[data-menu-search]');
@@ -2499,7 +2499,6 @@ function showMoreMenu() {
     }
   });
 }
-
 async function doRefresh() {
   const view = S.view, tab = S.tab;
   showLoader();
