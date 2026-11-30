@@ -212,11 +212,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=8\.4/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=8\.4/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=8\.4" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v23/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=8\.4/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=8\.5/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=8\.5/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=8\.5" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v24/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=8\.5/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -291,3 +291,10 @@ has(frontend, /Konfirmasi Pembayaran Supplier/, 'Supplier payment must have an e
 has(frontend, /seluruh tagihan berstatus belum dibayar milik supplier ini, dari semua lapak/, 'Payment confirmation must disclose that all pending supplier invoices across outlets are paid together');
 has(frontend, /Konfirmasi '\s*\+ fmtRp\(detail\.total\)/, 'Payment confirmation must display the payable total');
 has(frontend, /S\.riwayatBayarSupplier = await api\('getRiwayatBayarSupplier'/, 'Successful supplier payment must refresh payment history');
+has(frontend, /function showDetailRiwayatBayarSupplier\(historyKey\)/, 'Supplier payment history must open an individual payment detail');
+has(frontend, /data-act="detail-riwayat-bayar-supplier"/, 'Supplier payment history rows must expose a detail action');
+has(frontend, /item\.detailAvailable/, 'Supplier history UI must disclose when legacy invoice linkage is unavailable');
+has(frontend, /Rincian tagihan tidak tersedia untuk catatan pembayaran lama/, 'Legacy payments without a payment ID must not have guessed invoice details');
+has(backend, /historyKey: key[\s\S]*?detailAvailable: !!kasId, items: \[\]/, 'Supplier history API must return payment identity and safe detail availability');
+has(backend, /if \(kasId\) entry\.items\.push/, 'Supplier payment details must only include invoices linked by the exact kasId');
+has(backend, /lapakNama: lapakMap\[k\.lapakId\]/, 'Supplier payment detail must include the outlet name for each settled invoice');

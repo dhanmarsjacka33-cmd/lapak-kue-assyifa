@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v8.4 — Rincian & Konfirmasi Pembayaran Supplier */
+/* Kue As-Syifa POS v8.5 — Detail Riwayat Pembayaran Supplier */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
@@ -1353,13 +1353,28 @@ function tabKonsinyasi() {
 
 function tabRiwayatBayarSupplier() {
   const list = S.riwayatBayarSupplier || [];
-  const total = list.reduce((s, x) => s + (x.total || 0), 0);
+  const total = list.reduce((s, x) => s + (Number(x.total) || 0), 0);
   let html = `<h3 class="card-title">${ico('file')} Riwayat Bayar Supplier</h3><div class="hero"><div class="hero-label">Total Dibayar</div><div class="hero-value">${fmtRp(total)}</div><div class="hero-sub">${list.length} pembayaran</div></div>`;
   if (!list.length) html += '<div class="empty"><p>Belum ada riwayat.</p></div>';
-  else html += list.map(r => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(r.supplierNama)}</div><div class="list-item-sub">${esc(r.bayarAt)} · ${esc(r.bayarBy)}${r.metode ? " · " + esc(r.metode) : ""}</div><div class="text-xs text-gray mt-1">${r.count} transaksi</div></div><div class="text-sm font-bold text-green">${fmtRp(r.total)}</div></div>`).join('');
+  else html += list.map(r => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(r.supplierNama)}</div><div class="list-item-sub">${esc(r.bayarAt)} · ${esc(r.bayarBy)}${r.metode ? " · " + esc(r.metode) : ""}</div><div class="text-xs text-gray mt-1">${Number(r.count) || 0} transaksi</div></div><div class="text-right"><div class="text-sm font-bold text-green">${fmtRp(r.total)}</div><button class="btn btn-ghost btn-sm mt-2" data-act="detail-riwayat-bayar-supplier" data-id="${esc(r.historyKey || '')}">Lihat rincian</button></div></div>`).join('');
   return html;
 }
 
+function showDetailRiwayatBayarSupplier(historyKey) {
+  const item = (S.riwayatBayarSupplier || []).find(x => String(x.historyKey || '') === String(historyKey || ''));
+  if (!item) return toast('Riwayat pembayaran tidak ditemukan. Muat ulang halaman.', 'error');
+  const rows = Array.isArray(item.items) ? item.items : [];
+  let body = `<div class="card card-flat"><div class="row-between"><span class="text-gray text-sm">Supplier</span><strong>${esc(item.supplierNama)}</strong></div><div class="row-between mt-2"><span class="text-gray text-sm">Tanggal pembayaran</span><strong>${esc(item.bayarAt || '-')}</strong></div><div class="row-between mt-2"><span class="text-gray text-sm">Dicatat oleh</span><strong>${esc(item.bayarBy || '-')}</strong></div><div class="row-between mt-2"><span class="text-gray text-sm">Metode</span><strong>${esc(item.metode || '-')}</strong></div><div class="row-between mt-2"><span class="text-gray text-sm">Jumlah transaksi</span><strong>${Number(item.count) || 0}</strong></div><div class="row-between mt-2"><span class="text-gray text-sm">Total pembayaran</span><strong class="text-green">${fmtRp(item.total)}</strong></div></div>`;
+  if (!item.detailAvailable) {
+    body += '<div class="empty"><p>Rincian tagihan tidak tersedia untuk catatan pembayaran lama ini karena nomor penghubung pembayaran tidak tersimpan. Total historis tetap ditampilkan, tetapi transaksi tidak akan ditebak.</p></div>';
+  } else if (!rows.length) {
+    body += '<div class="empty"><p>Tidak ditemukan baris tagihan yang terhubung dengan pembayaran ini.</p></div>';
+  } else {
+    body += '<h4 class="card-title mt-3">Tagihan yang dilunasi</h4>';
+    body += rows.map(r => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(r.nama || 'Produk')}</div><div class="list-item-sub">${esc(r.tanggal || '-')} · ${esc(r.lapakNama || '-')}</div><div class="text-xs text-gray mt-1">${esc(r.jenis || 'Titipan terjual')} · ${Number(r.qty) || 0} pcs × ${fmtRp(r.hargaTitip)}</div></div><div class="text-sm font-bold">${fmtRp(r.utang)}</div></div>`).join('');
+  }
+  modal({ title: 'Rincian Pembayaran Supplier', body, actions: [{ label: 'Tutup', onClick: c => c() }] });
+}
 // ============================================
 //  TAB: TEMPLATE BOX
 // ============================================
@@ -1674,6 +1689,7 @@ function handleClick(e) {
   if (a === 'bayar-supplier') return formBayarSupplier(id);
   if (a === 'edit-konsinyasi') return formEditKonsinyasi(id);
   if (a === 'detail-konsinyasi') return showDetailKonsinyasi(id);
+  if (a === 'detail-riwayat-bayar-supplier') return showDetailRiwayatBayarSupplier(id);
 
   if (a === 'analytics-range') { S.analyticsRange = parseInt(btn.dataset.range, 10); return loadAnalytics(); }
   if (a === 'analisis-mode') { S.analisisGroupBy = btn.dataset.mode; S.analisisSelectedIds = []; return loadAnalisisPerforma(); }
