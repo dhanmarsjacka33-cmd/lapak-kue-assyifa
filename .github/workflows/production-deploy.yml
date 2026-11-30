@@ -1,0 +1,111 @@
+name: Lapak Kue - Deploy Production (Approval Required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_frontend:
+        description: "Deploy frontend to GitHub Pages"
+        required: true
+        type: boolean
+        default: true
+      deploy_gas:
+        description: "Deploy code.gs to the production Google Apps Script"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lapak-kue-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check syntax and regression tests
+        run: |
+          cp code.gs /tmp/code.gs.js
+          node --check /tmp/code.gs.js
+          node --check app.js
+          node --check sw.js
+          node tests/static-regression.test.js
+
+  deploy-pages:
+    name: Deploy frontend to GitHub Pages
+    needs: validate
+    if: inputs.deploy_frontend == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare frontend-only artifact
+        run: |
+          mkdir -p _site/icons
+          cp index.html app.js styles.css sw.js config.js manifest.json OneSignalSDKWorker.js .nojekyll _site/
+          cp icons/icon-192.png icons/icon-512.png icons/icon.svg _site/icons/
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Publish GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-gas:
+    name: Deploy backend to production GAS
+    needs: validate
+    if: inputs.deploy_gas == true
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check production credentials
+        env:
+          SCRIPT_ID: ${{ secrets.GAS_PRODUCTION_SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.GAS_PRODUCTION_DEPLOYMENT_ID }}
+          CLASPRC_JSON: ${{ secrets.GAS_PRODUCTION_CLASPRC_JSON }}
+        run: |
+          test -n "$SCRIPT_ID" || (echo "::error::Missing GAS_PRODUCTION_SCRIPT_ID environment secret"; exit 1)
+          test -n "$DEPLOYMENT_ID" || (echo "::error::Missing GAS_PRODUCTION_DEPLOYMENT_ID environment secret"; exit 1)
+          test -n "$CLASPRC_JSON" || (echo "::error::Missing GAS_PRODUCTION_CLASPRC_JSON environment secret"; exit 1)
+      - name: Update production Apps Script deployment
+        env:
+          SCRIPT_ID: ${{ secrets.GAS_PRODUCTION_SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.GAS_PRODUCTION_DEPLOYMENT_ID }}
+          CLASPRC_JSON: ${{ secrets.GAS_PRODUCTION_CLASPRC_JSON }}
+        run: |
+          npm install --global @google/clasp
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          mkdir gas-production
+          cd gas-production
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          clasp pull
+          cp ../code.gs ./code.gs
+          clasp push --force
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "Lapak Kue Assyifa PRODUCTION - ${GITHUB_SHA}"
