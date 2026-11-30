@@ -47,7 +47,7 @@ has(frontend, /const all = S\.kas \|\| \[\]/, 'Buku Kas pagination must use the 
 has(backend, /metode:k\.metode \|\|/, 'Dashboard recent cash transactions must expose payment method with legacy fallback');
 has(backend, /match\(\/\\\[\(Tunai\|QRIS\|Transfer\)\\\]\\s\*\$\/i\)/, 'Dashboard legacy payment method parser must match bracketed methods');
 has(backend, /DRAFT_REKAP\|/, 'Draft marker must be present in backend');
-has(frontend, /prepare-rekap-draft/, 'Frontend must expose prepare-draft action');
+assert.doesNotMatch(frontend, /prepare-rekap-draft/, 'Main recap must not require a separate supplier draft action');
 has(frontend, /data-drop-search/, 'Frontend must include product search');
 assert.ok(styles.includes('.list-item[hidden]{display:none!important}'), 'Filtered catalog rows must be hidden even when list-item uses display:flex');
 // Catalog live-search regression guards.
@@ -234,11 +234,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=8\.6/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=8\.6/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=8\.6" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v25/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=8\.6/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=8\.7/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=8\.7/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=8\.7" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v26/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=8\.7/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -256,14 +256,18 @@ has(backend, /if\(old && paidIds\[old\.id\]\) \{[\s\S]*?Jangan mengembalikan uta
 has(backend, /const dropMap = \{\}/, 'Supplier report must recover received stock for a draft not yet linked to a daily settlement');
 has(backend, /qtySisa = hasDetail \? \(Number\(detail\.qtySisa\) \|\| 0\) : Math\.max\(0, qtyDrop - \(Number\(k\.qtyLaku\) \|\| 0\)\)/, 'Unsubmitted supplier report must show the correct remaining stock');
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
-has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
-has(frontend, /Bagian ini opsional, bukan syarat kirim laporan utama/, 'Supplier draft preparation must be clearly optional for daily report submission');
+has(frontend, /Tagihan supplier dibuat otomatis/, 'Daily report must create supplier invoices automatically without requiring supplier-by-supplier preparation');
+has(frontend, /Tidak perlu mengisi atau menyiapkan supplier satu per satu/, 'Supplier-by-supplier preparation must not be required to submit the main report');
+has(frontend, /const pengeluaranTotal = \$\$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must collect all expense rows before confirmation');
+assert.doesNotMatch(frontend, /const pengeluaranTotal = \$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must not call reduce on a single DOM element');
+has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/, 'All recap items must be retained and sorted with supplier consignment cakes first');
+has(frontend, /\$\{rekapItems\.map\(it =>/, 'Recap must render the full sorted distribution list');
 has(backend, /Supplier boleh dibayar setelah laporan dikirim/, 'Backend must permit reporting before supplier payment is completed');
 has(backend, /status:'Pending'/, 'Unpaid supplier invoices created during report submission must remain pending');
-has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
-has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
+assert.doesNotMatch(frontend, /data-act="prepare-rekap-(?:supplier|draft)"/, 'Main recap must not require or offer supplier-by-supplier preparation');
+assert.doesNotMatch(frontend, /function prepareRekapDraft\(/, 'Main recap must not rely on a separate supplier preparation step');
 has(frontend, /total - totalTitipan - \(tunai \+ qris \+ transfer \+ pengeluaran\)/, 'Employee preview must use the same reconciliation formula as backend');
 
 
