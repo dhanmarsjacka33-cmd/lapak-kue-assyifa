@@ -664,7 +664,7 @@ function renderRekapForm(d) {
         </div>`).join('')}
       <div class="card-flat" style="padding:12px;margin-top:12px;background:var(--amber-50);border:1px solid rgba(245,158,11,.3)">
         <p class="text-sm font-semibold mb-1">Laporan Sisa per Supplier</p>
-        <p class="text-xs text-gray mb-2">Kirim laporan supplier satu per satu. Supplier lain yang belum selesai tidak menghalangi. Pembayaran boleh menyusul dan menjadi saldo kewajiban lapak.</p>
+        <p class="text-xs text-gray mb-2">Bagian ini opsional, bukan syarat kirim laporan utama. Anda boleh menyiapkan rincian supplier sekarang atau melewatinya. Saat laporan utama dikirim, tagihan supplier yang belum lunas tetap dibuat sebagai Pending dan boleh dibayar kemudian.</p>
         ${renderSupplierDraftButtons(d)}
         <button class="btn btn-ghost btn-block btn-sm" data-act="prepare-rekap-draft">Siapkan Semua Supplier</button>
       </div>
