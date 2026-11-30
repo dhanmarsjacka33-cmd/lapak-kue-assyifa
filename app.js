@@ -738,17 +738,38 @@ function addPengRow() {
 // ============================================
 function tabHome() {
   const d = S.dash || { kasBesar: 0, pendingCount: 0, todayPenjualan: 0, todaySetoranCount: 0, recentKas: [], utangKonsinyasi: 0, todayPesananCount: 0 };
-  let html = `<div class="hero hero-amber"><div class="hero-label">Saldo Kas Besar</div><div class="hero-value">${fmtRp(d.kasBesar)}</div><div class="hero-sub">${d.todaySetoranCount} setoran hari ini</div></div>
+  const pending = Number(d.pendingCount) || 0;
+  const utang = Number(d.utangKonsinyasi) || 0;
+  const pesanan = Number(d.todayPesananCount) || 0;
+  const needsAttention = pending + (utang > 0 ? 1 : 0) + pesanan;
+  let html = `
+    <div class="hero hero-amber">
+      <div class="hero-label">Saldo Kas Besar</div>
+      <div class="hero-value">${fmtRp(d.kasBesar)}</div>
+      <div class="hero-sub">Ringkasan kas · ${Number(d.todaySetoranCount) || 0} setoran hari ini</div>
+    </div>
+    <div class="row-between mb-2"><h3 class="card-title" style="margin:0">Ringkasan Hari Ini</h3><span class="text-xs text-gray">Aktivitas lapak</span></div>
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">Penjualan Hari Ini</div><div class="kpi-value text-green" style="font-size:16px">${fmtRp(d.todayPenjualan)}</div></div>
-      <div class="kpi"><div class="kpi-label">Pesanan Hari Ini</div><div class="kpi-value text-amber">${d.todayPesananCount || 0}</div></div>
-    </div>`;
-  if (d.utangKonsinyasi > 0) html += `<div class="alert alert-warn">${ico('truck','ico')}<div style="flex:1"><strong>Utang Titipan: ${fmtRp(d.utangKonsinyasi)}</strong><br><button class="btn btn-primary btn-sm mt-2" data-act="tab" data-tab="konsinyasi">Bayar</button></div></div>`;
-  if (d.pendingCount > 0) html += `<div class="alert alert-warn">${ico('inbox','ico')}<div style="flex:1"><strong>${d.pendingCount} setoran pending</strong><br><button class="btn btn-primary btn-sm mt-2" data-act="tab" data-tab="setoran">Lihat</button></div></div>`;
-  html += `<div class="row" style="gap:8px;margin-bottom:16px"><button class="btn btn-ghost btn-block" data-act="tab" data-tab="analisis-performa">${ico('pie-chart','ico-sm')} Analisis</button></div>
+      <div class="kpi"><div class="kpi-label">Penjualan</div><div class="kpi-value text-green" style="font-size:16px">${fmtRp(d.todayPenjualan)}</div></div>
+      <div class="kpi"><div class="kpi-label">Pesanan</div><div class="kpi-value text-amber">${pesanan}</div></div>
+    </div>
+    <div class="card">
+      <div class="row-between mb-2"><h3 class="card-title" style="margin:0">${ico('alert-circle')} Perlu Perhatian</h3><span class="badge ${needsAttention ? 'badge-warning' : 'badge-success'}">${needsAttention ? 'Perlu dicek' : 'Aman'}</span></div>`;
+  if (pending > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${pending} setoran menunggu pemeriksaan</div><div class="list-item-sub">Periksa rincian sebelum menerima setoran.</div></div><button class="btn btn-primary btn-sm" data-act="tab" data-tab="setoran">Periksa</button></div>`;
+  if (utang > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">Utang titipan supplier</div><div class="list-item-sub">${fmtRp(utang)} masih menjadi kewajiban lapak.</div></div><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="konsinyasi">Lihat</button></div>`;
+  if (pesanan > 0) html += `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${pesanan} pesanan hari ini</div><div class="list-item-sub">Buka daftar untuk memeriksa status pesanan.</div></div><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="pesanan-pelanggan">Lihat</button></div>`;
+  if (!needsAttention) html += `<div class="empty" style="padding:16px 8px">${ico('check-circle','ico')}<p>Tidak ada hal yang perlu ditindaklanjuti dari ringkasan ini.</p></div>`;
+  html += `</div>
+    <h3 class="card-title">${ico('zap')} Akses Cepat</h3>
+    <div class="grid-2 mb-3">
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="kas">${ico('wallet','ico-sm')} Buku Kas</button>
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="setoran">${ico('file','ico-sm')} Setoran</button>
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="pesanan-pelanggan">${ico('shopping-bag','ico-sm')} Pesanan</button>
+      <button class="btn btn-ghost btn-block" data-act="tab" data-tab="konsinyasi">${ico('truck','ico-sm')} Titipan Supplier</button>
+    </div>
     <h3 class="card-title">${ico('wallet')} Kas Terbaru</h3>`;
   if (!d.recentKas || !d.recentKas.length) html += '<div class="empty">' + ico('inbox','ico') + '<p>Belum ada transaksi</p></div>';
-  else html += d.recentKas.map(k => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(k.keterangan)}</div><div class="list-item-sub">${esc(k.tanggal)}${k.metode ? ' · ' + esc(k.metode) : ''}</div></div><div class="text-right"><div class="text-sm font-bold ${k.tipe === 'Masuk' ? 'text-green' : 'text-red'}">${k.tipe === 'Masuk' ? '+' : '-'} ${fmtRp(k.nominal)}</div><div class="text-xs text-gray">${fmtRp(k.saldo)}</div></div></div>`).join('');
+  else html += d.recentKas.slice(0, 5).map(k => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(k.keterangan)}</div><div class="list-item-sub">${esc(k.tanggal)}${k.metode ? ' · ' + esc(k.metode) : ''}</div></div><div class="text-right"><div class="text-sm font-bold ${k.tipe === 'Masuk' ? 'text-green' : 'text-red'}">${k.tipe === 'Masuk' ? '+' : '-'} ${fmtRp(k.nominal)}</div><div class="text-xs text-gray">${fmtRp(k.saldo)}</div></div></div>`).join('');
   return html;
 }
 
