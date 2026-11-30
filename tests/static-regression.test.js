@@ -374,3 +374,17 @@ has(backend, /nominal:penerimaanAktual/, 'Cash ledger inflow must equal the actu
 has(backend, /expectedSetoran:\s*penerimaanAktual/, 'Approval notification must show the actual settlement receipt');
 has(backend, /selisih = totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Settlement variance must remain visible against sales, supplier payments, receipts, and expenses');
 assert.doesNotMatch(backend.slice(backend.indexOf('function apiApproveSetoran'), backend.indexOf('function apiRejectSetoran')), /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Cash approval must not reconstruct receipts from sales and deductions');
+
+
+// Pending setoran must remain visible but must not inflate finalized finance metrics.
+const laporanStartPending = backend.indexOf('function buildLaporanForRange(');
+const laporanEndPending = backend.indexOf('\nfunction ', laporanStartPending + 10);
+const laporanCodePending = backend.slice(laporanStartPending, laporanEndPending);
+has(laporanCodePending, /const setoran = setoranDalamPeriode\.filter\(s => s\.status === 'approved'\)/, 'Financial report must aggregate approved setoran only');
+has(laporanCodePending, /pendingSetoranCount: setoranPending\.length/, 'Financial report must expose pending setoran count separately');
+has(laporanCodePending, /pendingOmzet, pendingProfitKotor: pendingOmzet - pendingHpp, pendingPengeluaran/, 'Financial report must expose pending financial values separately');
+const analyticsStartPending = backend.indexOf('function apiGetAnalytics(');
+const analyticsEndPending = backend.indexOf('\nfunction ', analyticsStartPending + 10);
+const analyticsCodePending = backend.slice(analyticsStartPending, analyticsEndPending);
+has(analyticsCodePending, /const setoran = setoranDalamPeriode\.filter\(s => s\.status === 'approved'\)/, 'Analytics must aggregate approved setoran only');
+has(analyticsCodePending, /pendingSetoranCount: setoranPending\.length, pendingOmzet/, 'Analytics must expose pending setoran separately');
