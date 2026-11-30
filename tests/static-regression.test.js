@@ -41,6 +41,9 @@ has(frontend, /Pendapatan Saya/, 'Employee home must show monthly income summary
 has(frontend, /api\('getMyPayrollSummary'/, 'Employee home must load its own payroll summary');
 
 has(backend, /const recentKas = kas\.slice\(-10\)\.reverse\(\)/, 'Dashboard must map recent cash transactions');
+has(frontend, /'kas': \(\) => cached\('getKas', \{ token: S\.token \}, 'kas'\)/, 'Buku Kas tab must load the full ledger independently from dashboard recent transactions');
+has(frontend, /const all = S\.kas \|\| \[\]/, 'Buku Kas pagination must use the full cash ledger, not dashboard recentKas');
+
 has(backend, /metode:k\.metode \|\|/, 'Dashboard recent cash transactions must expose payment method with legacy fallback');
 has(backend, /match\(\/\\\[\(Tunai\|QRIS\|Transfer\)\\\]\\s\*\$\/i\)/, 'Dashboard legacy payment method parser must match bracketed methods');
 has(backend, /DRAFT_REKAP\|/, 'Draft marker must be present in backend');
