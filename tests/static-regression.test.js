@@ -396,13 +396,13 @@ has(frontend, /Tidak termasuk dalam omzet dan profit final Analytics/, 'Analytic
 
 
 // Releasing a new frontend must invalidate both HTML and service-worker caches.
-has(app, /type="button" class="btn btn-primary btn-block btn-lg[^"]*" data-act="submit-rekap"/, 'Daily report button must not accidentally submit a surrounding form');
-has(app, /if \(a === 'submit-rekap'\) \{ e\.preventDefault\(\); return doSubmitRekap\(\); \}/, 'Daily report click must be handled explicitly');
-has(app, /Data kue lapak belum siap\. Muat ulang halaman lalu coba kembali\./, 'Daily report must explain missing data instead of silently doing nothing');
-has(app, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Daily report confirmation must not require supplier payment');
+has(frontend, /type="button" class="btn btn-primary btn-block btn-lg[^"]*" data-act="submit-rekap"/, 'Daily report button must not accidentally submit a surrounding form');
+has(frontend, /if \(a === 'submit-rekap'\) \{ e\.preventDefault\(\); return doSubmitRekap\(\); \}/, 'Daily report click must be handled explicitly');
+has(frontend, /Data kue lapak belum siap\. Muat ulang halaman lalu coba kembali\./, 'Daily report must explain missing data instead of silently doing nothing');
+has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Daily report confirmation must not require supplier payment');
 const distribusiApiStart = backend.indexOf('function apiGetDistribusiHariIni(');
 const distribusiApiEnd = backend.indexOf('\nfunction ', distribusiApiStart + 10);
 const distribusiApi = backend.slice(distribusiApiStart, distribusiApiEnd < 0 ? undefined : distribusiApiEnd);
 has(distribusiApi, /getSheetData\('Distribusi'\)\.filter/, 'Consignment cakes must remain in their original daily distribution list after invoice creation');
 assert.doesNotMatch(distribusiApi, /getSheetData\('Konsinyasi'\)|status.*Pending|status.*Bayar/, 'Daily distribution must not hide cakes based on supplier invoice status');
-has(app, /\$\{d\.distribusi\.map\(it =>/, 'Daily recap must render the complete original distribution list, including invoiced consignment cakes');
+has(frontend, /\$\{d\.distribusi\.map\(it =>/, 'Daily recap must render the complete original distribution list, including invoiced consignment cakes');
