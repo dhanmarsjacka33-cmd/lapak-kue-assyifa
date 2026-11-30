@@ -225,6 +225,10 @@ has(backend, /totalTitipanDibayar = totalTitipanTunai \+ totalTitipanQris \+ tot
 has(backend, /totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Setoran variance must include supplier payments and operating expenses');
 has(backend, /const expectedRemainingUtang = Math\.max\(0, expectedUtang - \(paidAmountByDraftId\[String\(draft\.id\)\] \|\| 0\)\)/, 'Final settlement must validate supplier draft against remaining debt after partial payments');
 has(backend, /const paidAmountByDraftId = \{\}/, 'Final settlement must reconcile supplier payment allocations by invoice before validating drafts');
+has(backend, /if\(old && paidIds\[old\.id\]\) \{[\s\S]*?Jangan mengembalikan utang ke nilai awal/, 'Re-saving a partially paid draft must preserve its remaining balance');
+has(backend, /const dropMap = \{\}/, 'Supplier report must recover received stock for a draft not yet linked to a daily settlement');
+has(backend, /qtySisa = hasDetail \? \(Number\(detail\.qtySisa\) \|\| 0\) : Math\.max\(0, qtyDrop - \(Number\(k\.qtyLaku\) \|\| 0\)\)/, 'Unsubmitted supplier report must show the correct remaining stock');
+has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Employee recap must provide supplier-by-supplier report actions');
 has(frontend, /prepare-rekap-supplier/, 'Employee must be able to save a supplier report independently');
 has(frontend, /const selected = supplierId \? d\.distribusi\.filter/, 'Supplier report action must only include the selected supplier products');
