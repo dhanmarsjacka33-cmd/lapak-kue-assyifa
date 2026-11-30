@@ -47,7 +47,7 @@ has(frontend, /const all = S\.kas \|\| \[\]/, 'Buku Kas pagination must use the 
 has(backend, /metode:k\.metode \|\|/, 'Dashboard recent cash transactions must expose payment method with legacy fallback');
 has(backend, /match\(\/\\\[\(Tunai\|QRIS\|Transfer\)\\\]\\s\*\$\/i\)/, 'Dashboard legacy payment method parser must match bracketed methods');
 has(backend, /DRAFT_REKAP\|/, 'Draft marker must be present in backend');
-has(frontend, /prepare-rekap-draft/, 'Frontend must expose prepare-draft action');
+assert.doesNotMatch(frontend, /prepare-rekap-draft/, 'Main recap must not require a separate supplier draft action');
 has(frontend, /data-drop-search/, 'Frontend must include product search');
 assert.ok(styles.includes('.list-item[hidden]{display:none!important}'), 'Filtered catalog rows must be hidden even when list-item uses display:flex');
 // Catalog live-search regression guards.
