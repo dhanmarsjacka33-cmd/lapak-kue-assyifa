@@ -335,9 +335,9 @@ const cancelStart = backend.indexOf('function apiBatalBayarTitipan(');
 const cancelEnd = backend.indexOf('\nfunction ', cancelStart + 20);
 const cancelApi = backend.slice(cancelStart, cancelEnd < 0 ? undefined : cancelEnd);
 
-has(paymentApi, /String\(data\[i\]\[iStatus\]\) !== 'Pending'/, 'Employee payment must only allocate against pending invoices');
+has(paymentApi, /String\(data\[i\]\[iStatus\]\)!=='Pending'/, 'Employee payment must only allocate against pending invoices');
 has(paymentApi, /setoranId:String\(data\[i\]\[iSetoran\]\|\|''\)/, 'Payment allocation must preserve whether the invoice belongs to an already submitted report');
-has(paymentApi, /if\(item\.remaining<=0\)[\s\S]*?setValue\(journal,ks,item\.row,iStatus\+1,'Bayar'\)[\s\S]*?else \{[\s\S]*?setValue\(journal,ks,item\.row,iStatus\+1,'Pending'\)/, 'Partial payments must keep invoices pending; only fully paid invoices become paid');
+has(paymentApi, /if\(item\.remaining<=0\)[\s\S]*?journalSetValue\(journal,ks,item\.row,iStatus\+1,'Bayar'\)[\s\S]*?else \{[\s\S]*?journalSetValue\(journal,ks,item\.row,iStatus\+1,'Pending'\)/, 'Partial payments must keep invoices pending; only fully paid invoices become paid');
 has(paymentApi, /const tail=sudahSubmit\?' Akan masuk ke rekap setoran berikutnya\.'/, 'Payments after a submitted report must be carried to the next settlement report');
 has(submitApi, /!b\.setoranId \|\| b\.setoranId === ''/, 'The next report must pick up only supplier payments not yet linked to a settlement');
 has(submitApi, /journalSetValue\(journal, bayarSheet, i \+ 1, bSetoran \+ 1, setoranId\)/, 'Carried supplier payments must be linked once to the next settlement');
