@@ -1,7 +1,7 @@
 /**
- * Kue As-Syifa POS v5.11 — Backend
- * v5.11: Karyawan bisa bayar supplier titipan KAPAN SAJA + PARTIAL
- *        (kompatibel dengan app.js v6.5)
+ * Kue As-Syifa POS v5.12 — Backend
+ * v5.12: Rekonsiliasi pembayaran sebagian, draft supplier, dan Kas Utama diselaraskan
+ *        dengan rumus setoran harian.
  */
 
 const CONFIG = {
