@@ -346,7 +346,8 @@ has(paymentApi, /String\(data\[i\]\[iStatus\]\)!=='Pending'/, 'Employee payment 
 has(paymentApi, /setoranId:String\(data\[i\]\[iSetoran\]\|\|''\)/, 'Payment allocation must preserve whether the invoice belongs to an already submitted report');
 has(paymentApi, /if\(item\.remaining<=0\)[\s\S]*?journalSetValue\(journal,ks,item\.row,iStatus\+1,'Bayar'\)[\s\S]*?else \{[\s\S]*?journalSetValue\(journal,ks,item\.row,iStatus\+1,'Pending'\)/, 'Partial payments must keep invoices pending; only fully paid invoices become paid');
 has(paymentApi, /const tail=sudahSubmit\?' Akan masuk ke rekap setoran berikutnya\.'/, 'Payments after a submitted report must be carried to the next settlement report');
-has(submitApi, /!b\.setoranId \|\| b\.setoranId === ''/, 'The next report must pick up only supplier payments not yet linked to a settlement');
+has(submitApi, /rejectedSetoranIds\[String\(b\.setoranId\)\]/, 'The next report must carry forward active supplier payments linked to a rejected setoran');
+has(backend, /function getRejectedSetoranIdMap_\(lapakId\)[\s\S]*?s\.status === 'rejected'[\s\S]*?String\(s\.lapakId\) === String\(lapakId\)/, 'Only rejected reports from the same outlet may release linked supplier payments for the next report');
 has(submitApi, /journalSetValue\(journal, bayarSheet, i \+ 1, bSetoran \+ 1, setoranId\)/, 'Carried supplier payments must be linked once to the next settlement');
 has(titipanApi, /Math\.min\(currentUtang, saldoTerhitung\)/, 'Supplier balance display must not subtract the same payment twice');
 has(cancelApi, /current\+allocationMap\[itemId\]/, 'Cancelling an unlinked payment must restore its allocated amount to the invoice balance');
