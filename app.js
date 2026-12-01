@@ -1452,8 +1452,9 @@ function tabPesananPelanggan() {
   const p = paginate(filtered, S._pagePesanan);
   let html = `<div class="row-between mb-3">
       <h3 class="card-title" style="margin:0">${ico('shopping-bag')} Pesanan</h3>
-      <div class="row" style="gap:4px">
-        <button class="btn btn-ghost btn-sm" data-act="tab" data-tab="kalender-pesanan">${ico('cal','ico-sm')}</button>
+      <div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="btn btn-ghost btn-sm" data-act="tab" data-tab="kalender-pesanan">${ico('cal','ico-sm')} Kalender</button>
+        <button class="btn btn-ghost btn-sm" data-act="tab" data-tab="template-box">${ico('package','ico-sm')} Template Box</button>
         <button class="btn btn-primary btn-sm" data-act="add-pesanan-pelanggan">+ Pesanan</button>
       </div>
     </div>
@@ -2508,43 +2509,42 @@ function renderAnalisisCharts() {
 function showMoreMenu() {
   // Menu admin dikelompokkan berdasarkan pekerjaan agar fitur harian mudah ditemukan.
   const sections = [
-    { title: 'Operasional', items: [
+    { title: 'Operasional & Stok', items: [
       { id:'distribusi', label:'Drop Stok', icon:'boxes' },
       { id:'kartu-stok', label:'Kartu Stok', icon:'boxes' },
-      { id:'belanja', label:'Daftar Belanja', icon:'cart' },
-      { id:'jadwal', label:'Jadwal Supplier', icon:'cal' },
       { id:'retur', label:'Retur Kue', icon:'return' }
     ]},
-    { title: 'Pesanan', items: [
-      { id:'pesanan-pelanggan', label:'Pesanan Pelanggan', icon:'shopping-bag' },
-      { id:'kalender-pesanan', label:'Kalender Pesanan', icon:'cal' },
+    { title: 'Pengadaan', items: [
+      { id:'belanja', label:'Daftar Belanja', icon:'cart' },
       { id:'pesanan', label:'Pesanan Supplier', icon:'cart' },
-      { id:'template-box', label:'Template Box', icon:'package' }
+      { id:'jadwal', label:'Jadwal Supplier', icon:'cal' }
     ]},
-    { title: 'Keuangan', items: [
-      { id:'konsinyasi', label:'Titip Jual', icon:'truck' },
-      { id:'riwayat-bayar-supplier', label:'Riwayat Bayar Supplier', icon:'file' },
+    { title: 'Pesanan Pelanggan', items: [
+      { id:'pesanan-pelanggan', label:'Daftar & Kalender Pesanan', icon:'shopping-bag' }
+    ]},
+    { title: 'Supplier & Keuangan', items: [
+      { id:'konsinyasi', label:'Supplier & Tagihan', icon:'truck' },
       { id:'tutup-buku', label:'Tutup Buku', icon:'lock' }
     ]},
-    { title: 'Karyawan', items: [
-      { id:'absensi-hari-ini', label:'Absen Hari Ini', icon:'list' },
+    { title: 'Administrasi Karyawan', items: [
+      { id:'absensi-hari-ini', label:'Absensi Hari Ini', icon:'list' },
       { id:'absensi', label:'Rekap Absensi', icon:'clock' },
       { id:'kasbon', label:'Kasbon', icon:'money' },
-      { id:'payroll', label:'Rekap Payroll', icon:'money' },
-      { id:'setting-payroll', label:'Setting Payroll', icon:'settings' }
+      { id:'payroll', label:'Payroll & Riwayat Gaji', icon:'money' },
+      { id:'setting-payroll', label:'Pengaturan Payroll', icon:'settings' }
     ]},
     { title: 'Data & Pengaturan', items: [
       { id:'katalog', label:'Katalog Produk', icon:'box' },
-      { id:'suppliers', label:'Supplier', icon:'truck' },
-      { id:'lapak', label:'Lapak', icon:'store' },
+      { id:'suppliers', label:'Data Supplier', icon:'truck' },
+      { id:'lapak', label:'Data Lapak', icon:'store' },
       { id:'harga-tingkat', label:'Harga Grosir', icon:'tag' },
       { id:'users', label:'Pengguna & Akses', icon:'users' },
       { id:'profil', label:'Profil & Pengaturan', icon:'user' }
     ]},
     { title: 'Laporan & Analisis', items: [
-      { id:'laporan', label:'Laporan Lengkap', icon:'bar' },
-      { id:'analisis-performa', label:'Analisis per Kue/Supplier', icon:'pie-chart' },
-      { id:'analytics', label:'Analytics Lengkap', icon:'trending-up' },
+      { id:'laporan', label:'Laporan Keuangan', icon:'bar' },
+      { id:'analisis-performa', label:'Analisis Kue & Supplier', icon:'pie-chart' },
+      { id:'analytics', label:'Analytics', icon:'trending-up' },
       { id:'dashboard-profit', label:'Dashboard Profit', icon:'trending' }
     ]}
   ];
