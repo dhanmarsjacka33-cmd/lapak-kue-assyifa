@@ -1315,8 +1315,8 @@ function tabKonsinyasi() {
   const withPending = saldo.filter(item => Number(item.pending) > 0);
 
   let html = `<div class="row-between mb-3">
-      <h3 class="card-title" style="margin:0">${ico('truck')} Titip Jual & Tagihan Supplier</h3>
-      <button class="btn btn-ghost btn-sm" data-act="tab" data-tab="riwayat-bayar-supplier">Riwayat Pembayaran</button>
+      <h3 class="card-title" style="margin:0">${ico('truck')} Supplier & Tagihan</h3>
+      <span class="badge badge-info">Keuangan Supplier</span>
     </div>
     <div class="hero hero-amber">
       <div class="hero-label">Total Tagihan Belum Dibayar</div>
@@ -1364,13 +1364,17 @@ function tabKonsinyasi() {
       </div>
     </div>`;
   }).join('');
+  html += `<div class="divider"></div><div class="row-between mb-2"><h3 class="card-title" style="margin:0">${ico('file')} Riwayat Pembayaran</h3><span class="text-xs text-gray">Pembayaran supplier</span></div>`;
+  html += tabRiwayatBayarSupplier(true);
   return html;
 }
 
-function tabRiwayatBayarSupplier() {
+function tabRiwayatBayarSupplier(compact = false) {
   const list = S.riwayatBayarSupplier || [];
   const total = list.reduce((s, x) => s + (Number(x.total) || 0), 0);
-  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('file')} Riwayat Bayar Supplier</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="konsinyasi">Kembali ke Tagihan</button></div><div class="hero"><div class="hero-label">Total Dibayar</div><div class="hero-value">${fmtRp(total)}</div><div class="hero-sub">${list.length} pembayaran</div></div>`;
+  let html = compact
+    ? `<div class="hero"><div class="hero-label">Total Pembayaran Tercatat</div><div class="hero-value">${fmtRp(total)}</div><div class="hero-sub">${list.length} pembayaran</div></div>`
+    : `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('file')} Riwayat Bayar Supplier</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="konsinyasi">Kembali ke Tagihan</button></div><div class="hero"><div class="hero-label">Total Dibayar</div><div class="hero-value">${fmtRp(total)}</div><div class="hero-sub">${list.length} pembayaran</div></div>`;
   if (!list.length) html += '<div class="empty"><p>Belum ada riwayat.</p></div>';
   else html += list.map(r => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(r.supplierNama)}</div><div class="list-item-sub">${esc(r.bayarAt)} · ${esc(r.bayarBy)}${r.metode ? " · " + esc(r.metode) : ""}</div><div class="text-xs text-gray mt-1">${Number(r.count) || 0} transaksi</div></div><div class="text-right"><div class="text-sm font-bold text-green">${fmtRp(r.total)}</div><button class="btn btn-ghost btn-sm mt-2" data-act="detail-riwayat-bayar-supplier" data-id="${esc(r.historyKey || '')}">Lihat rincian</button></div></div>`).join('');
   return html;
@@ -2369,7 +2373,11 @@ async function loadTabData(tab) {
       const supEl = $('[data-kons-supplier]'), statEl = $('[data-kons-status]');
       const supplierId = supEl ? supEl.value : '', status = statEl ? statEl.value : '';
       S.konsinyasiFilter = { supplierId, status };
-      tasks.push(Promise.all([cached('getKonsinyasi', { token: S.token, filter: { supplierId, status } }, 'konsinyasi_' + JSON.stringify({ supplierId, status })).then(d => S.konsinyasi = d), cached('getSaldoSupplier', { token: S.token }, 'saldoSupplier').then(d => S.saldoSupplier = d)]));
+      tasks.push(Promise.all([
+        cached('getKonsinyasi', { token: S.token, filter: { supplierId, status } }, 'konsinyasi_' + JSON.stringify({ supplierId, status })).then(d => S.konsinyasi = d),
+        cached('getSaldoSupplier', { token: S.token }, 'saldoSupplier').then(d => S.saldoSupplier = d),
+        cached('getRiwayatBayarSupplier', { token: S.token, filter: {} }, 'riwayatBayarSupplier').then(d => S.riwayatBayarSupplier = d)
+      ]));
     }
     if (tab === 'analytics') { const range = S.analyticsRange || 30; tasks.push(cached('getAnalytics', { token: S.token, range }, 'analytics_' + range).then(d => S.analytics = d)); }
     if (tab === 'analisis-performa') { const range = S.analisisRange || 30, groupBy = S.analisisGroupBy || 'item', ids = S.analisisSelectedIds || []; tasks.push(cached('getAnalisisPerforma', { token: S.token, range, groupBy, ids }, 'analisis_' + JSON.stringify({ range, groupBy, ids })).then(d => { S.analisisPerforma = d; if (!ids.length && d.selectedIds) S.analisisSelectedIds = d.selectedIds; })); }
