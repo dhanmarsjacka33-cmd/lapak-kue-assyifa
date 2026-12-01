@@ -1207,9 +1207,9 @@ function tabAbsensi() {
     if (a.jamMasuk) { const [hh, mm] = a.jamMasuk.split(':').map(Number); if (hh * 60 + mm > 5 * 60 + 15) perUser[a.userId].telat++; }
     if (a.status === 'SetengahHari') perUser[a.userId].setengah++;
   });
-  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('clock')} Absensi</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="absensi-hari-ini">Hari Ini</button></div>
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('clock')} Absensi & Kehadiran</h3><button class="btn btn-primary btn-sm" data-act="isi-absensi-form">${ico('plus','ico-sm')} Isi Absensi</button></div>
     <div class="card"><div class="form-grid"><div class="field"><label>Bulan</label><input type="month" data-abs-bulan value="${bulan}" class="input field-sm"></div><div class="field"><label>Lapak</label><select data-abs-lapak class="select field-sm"><option value="">Semua</option>${S.lapak.map(l => `<option value="${esc(l.id)}" ${f.lapakId === l.id ? 'selected' : ''}>${esc(l.nama)}</option>`).join('')}</select></div></div><button class="btn btn-primary btn-block btn-sm" data-act="load-absensi">Terapkan</button></div>
-    <div class="row-between mb-3"><strong class="text-sm">Rekap (${bulanLabel(bulan)})</strong><button class="btn btn-ghost btn-sm" data-act="isi-absensi-form">${ico('plus','ico-sm')} Isi</button></div>`;
+    <div class="row-between mb-3"><strong class="text-sm">Rekap (${bulanLabel(bulan)})</strong></div>`;
   const users = Object.values(perUser);
   if (!users.length) html += '<div class="empty"><p>Belum ada data.</p></div>';
   else html += users.map(u => {
@@ -1217,14 +1217,18 @@ function tabAbsensi() {
     const skorCls = skor >= 90 ? 'skor-high' : skor >= 70 ? 'skor-mid' : 'skor-low';
     return `<div class="card"><div class="row-between mb-2"><strong>${esc(u.userName)}</strong><span class="skor-label">${skor}</span></div><div class="skor-bar"><div class="skor-track"><div class="skor-fill ${skorCls}" style="width:${skor}%"></div></div></div><div class="kehadiran-cell mt-2"><span class="kehadiran-tag hadir">Hadir ${u.hadir}</span>${u.telat > 0 ? `<span class="kehadiran-tag telat">Telat ${u.telat}</span>` : ''}${u.setengah > 0 ? `<span class="kehadiran-tag setengah">Setengah ${u.setengah}</span>` : ''}</div><button class="btn btn-ghost btn-sm btn-block mt-3" data-act="lihat-absensi-user" data-id="${esc(u.userId)}">Detail</button></div>`;
   }).join('');
+  html += `<div class="divider"></div><h3 class="card-title">${ico('clock')} Kehadiran Hari Ini</h3>`;
+  html += tabAbsensiHariIni(true);
   return html;
 }
 
-function tabAbsensiHariIni() {
+function tabAbsensiHariIni(compact = false) {
   const list = S.absensiList || [];
   const hariIni = todayISO();
   const today = list.filter(a => a.tanggal === hariIni);
-  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('clock')} Absensi Hari Ini</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="absensi">Rekap</button></div><p class="text-xs text-gray mb-3">${fmtDateID(new Date())}</p>`;
+  let html = compact
+    ? `<p class="text-xs text-gray mb-3">${fmtDateID(new Date())}</p>`
+    : `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('clock')} Absensi Hari Ini</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="absensi">Rekap</button></div><p class="text-xs text-gray mb-3">${fmtDateID(new Date())}</p>`;
   const karyawans = S.users.filter(u => u.role === 'karyawan' && u.aktif);
   if (!karyawans.length) return html + '<div class="empty"><p>Tidak ada karyawan aktif.</p></div>';
   html += `<div class="card">`;
