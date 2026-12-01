@@ -434,3 +434,6 @@ has(analyticsCodePending, /pendingSetoranCount: setoranPending\.length, pendingO
 has(frontend, /Menunggu Persetujuan/, 'Laporan and Analytics must visibly separate pending setoran from finalized totals');
 has(frontend, /Tidak termasuk dalam angka omzet dan profit final/, 'Laporan must explain pending setoran are excluded from final financial totals');
 has(frontend, /Tidak termasuk dalam omzet dan profit final Analytics/, 'Analytics must explain pending setoran are excluded from final financial totals');
+
+has(frontend, /html \+= tabAbsensiHariIni\(true\)/, 'Absensi main page must include today attendance without a separate menu');
+has(frontend, /function tabAbsensiHariIni\(compact = false\)/, 'Standalone attendance view must remain compatible');
