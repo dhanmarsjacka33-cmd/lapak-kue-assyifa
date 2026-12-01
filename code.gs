@@ -578,6 +578,20 @@ function appendObjectsByHeaders(sheet, objects) {
   sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
 }
 
+function ensureHeadersNonDestructive(sheet, required) {
+  if (!sheet) throw new Error('Sheet tidak ditemukan saat migrasi header.');
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn < 1) throw new Error('Header sheet tidak ditemukan: ' + sheet.getName() + '. Migrasi otomatis dibatalkan agar data lama aman.');
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(h => String(h).trim());
+  const missing = required.filter(name => headers.indexOf(name) < 0);
+  if (missing.length) {
+    // Hanya menambahkan header yang belum ada di sisi paling kanan.
+    // Tidak menyisipkan kolom, menggeser data, atau mengubah baris historis.
+    sheet.getRange(1, lastColumn + 1, 1, missing.length).setValues([missing]);
+  }
+  return missing;
+}
+
 function hasHeaders(sheet, required) {
   if (!sheet || sheet.getLastColumn() < 1) return false;
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(h => String(h).trim());
@@ -2281,8 +2295,14 @@ function apiSubmitRekap(token, payload) {
     const detailSheet = ss.getSheetByName('SetoranDetail');
     const pengSheet = ss.getSheetByName('PengeluaranLapak');
     const requiredSetoran = ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status'];
+    try {
+      const addedHeaders = ensureHeadersNonDestructive(setoranSheet, requiredSetoran);
+      if (addedHeaders.length) console.log('Migrasi header Setoran non-destruktif:', addedHeaders.join(', '));
+    } catch (migrationError) {
+      return { success:false, message:'Struktur Setoran belum dapat diperbarui dengan aman: ' + migrationError.message + ' Tidak ada transaksi yang ditulis.' };
+    }
     if (!hasHeaders(setoranSheet, requiredSetoran)) {
-      return { success:false, message:'Struktur Setoran masih menggunakan format lama. Submit ditahan agar data historis tidak tertimpa. Tambahkan kolom versi baru secara non-destruktif pada Spreadsheet testing sebelum uji submit.' };
+      return { success:false, message:'Struktur Setoran belum lengkap setelah pemeriksaan migrasi. Tidak ada transaksi yang ditulis.' };
     }
     const detailHeaders = detailSheet.getRange(1, 1, 1, detailSheet.getLastColumn()).getDisplayValues()[0].map(x => String(x).trim());
     const hasQtyLaku = detailHeaders.indexOf('qtyLaku') >= 0 || detailHeaders.indexOf('terjual') >= 0;
