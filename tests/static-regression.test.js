@@ -45,7 +45,7 @@ has(frontend, /'kas': \(\) => cached\('getKas', \{ token: S\.token \}, 'kas'\)/,
 has(frontend, /const all = S\.kas \|\| \[\]/, 'Buku Kas pagination must use the full cash ledger, not dashboard recentKas');
 
 has(backend, /metode:k\.metode \|\|/, 'Dashboard recent cash transactions must expose payment method with legacy fallback');
-has(backend, /match\(\/\\[\(Tunai\|QRIS\|Transfer\)\\]\s\*\$\/i\)/, 'Dashboard legacy payment method parser must match bracketed methods');
+assert.ok(backend.includes("match(/\\\\[(Tunai|QRIS|Transfer)\\\\]\\\\s*$/i)"), 'Dashboard legacy payment method parser must match bracketed methods');
 has(backend, /DRAFT_REKAP\|/, 'Draft marker must be present in backend');
 assert.doesNotMatch(frontend, /prepare-rekap-draft/, 'Main recap must not require a separate supplier draft action');
 has(frontend, /data-drop-search/, 'Frontend must include product search');
@@ -279,7 +279,7 @@ for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-
 }
 has(frontend, /data-tab="kalender-pesanan"[^>]*>[^<]*|data-tab="kalender-pesanan"/, 'Calendar must remain accessible from customer orders');
 has(frontend, /data-tab="template-box"/, 'Box templates must remain accessible from customer orders');
-has(frontend, /data-tab="riwayat-bayar-supplier"/, 'Supplier payment history must remain accessible from supplier billing');
+has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier payment history must remain visible within supplier billing');
 has(frontend, /data-tab="absensi-hari-ini"/, 'Daily attendance must remain accessible from the attendance screen');
 has(frontend, /data-tab="absensi"/, 'Attendance recap must remain accessible from daily attendance');
 has(frontend, /data-tab="setting-payroll"/, 'Payroll settings must remain accessible from payroll');
@@ -442,3 +442,8 @@ has(frontend, /function tabAbsensiHariIni\(compact = false\)/, 'Standalone atten
 has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier billing page must include payment history');
 has(frontend, /function tabRiwayatBayarSupplier\(compact = false\)/, 'Legacy supplier payment history route must remain available');
 has(frontend, /cached\('getRiwayatBayarSupplier',[\s\S]*?riwayatBayarSupplier\)/, 'Supplier page must load payment history data');
+
+has(backend, /function ensureHeadersNonDestructive\(sheet, required\)/, 'Legacy Setoran headers must be extended without shifting historical columns');
+has(backend, /ensureHeadersNonDestructive\(setoranSheet, requiredSetoran\)/, 'Daily submit must safely append missing Setoran headers before writing');
+has(frontend, /t\.name === 'transfer'.*updateSummary\(\)/, 'Transfer receipt input must refresh the settlement summary immediately');
+has(frontend, /style="color:#1d4ed8"/, 'Empty receipt guidance must be informational rather than shown as an error');
