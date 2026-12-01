@@ -1207,7 +1207,7 @@ function tabAbsensi() {
     if (a.jamMasuk) { const [hh, mm] = a.jamMasuk.split(':').map(Number); if (hh * 60 + mm > 5 * 60 + 15) perUser[a.userId].telat++; }
     if (a.status === 'SetengahHari') perUser[a.userId].setengah++;
   });
-  let html = `<h3 class="card-title">${ico('clock')} Absensi</h3>
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('clock')} Absensi</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="absensi-hari-ini">Hari Ini</button></div>
     <div class="card"><div class="form-grid"><div class="field"><label>Bulan</label><input type="month" data-abs-bulan value="${bulan}" class="input field-sm"></div><div class="field"><label>Lapak</label><select data-abs-lapak class="select field-sm"><option value="">Semua</option>${S.lapak.map(l => `<option value="${esc(l.id)}" ${f.lapakId === l.id ? 'selected' : ''}>${esc(l.nama)}</option>`).join('')}</select></div></div><button class="btn btn-primary btn-block btn-sm" data-act="load-absensi">Terapkan</button></div>
     <div class="row-between mb-3"><strong class="text-sm">Rekap (${bulanLabel(bulan)})</strong><button class="btn btn-ghost btn-sm" data-act="isi-absensi-form">${ico('plus','ico-sm')} Isi</button></div>`;
   const users = Object.values(perUser);
@@ -1224,7 +1224,7 @@ function tabAbsensiHariIni() {
   const list = S.absensiList || [];
   const hariIni = todayISO();
   const today = list.filter(a => a.tanggal === hariIni);
-  let html = `<h3 class="card-title">${ico('clock')} Absensi Hari Ini</h3><p class="text-xs text-gray mb-3">${fmtDateID(new Date())}</p>`;
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('clock')} Absensi Hari Ini</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="absensi">Rekap</button></div><p class="text-xs text-gray mb-3">${fmtDateID(new Date())}</p>`;
   const karyawans = S.users.filter(u => u.role === 'karyawan' && u.aktif);
   if (!karyawans.length) return html + '<div class="empty"><p>Tidak ada karyawan aktif.</p></div>';
   html += `<div class="card">`;
@@ -1252,7 +1252,7 @@ function tabBonusAntar() {
 function tabSettingPayroll() {
   const list = S.settingPayroll || [], heList = S.hariEfektif || [];
   const bulan = monthISO();
-  let html = `<h3 class="card-title">${ico('settings')} Setting Payroll</h3>
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('settings')} Pengaturan Payroll</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="payroll">Kembali ke Payroll</button></div>
     <div class="row-between mb-3"><strong class="text-sm">Rate per Lapak</strong><button class="btn btn-primary btn-sm" data-act="add-setting-payroll">+ Tambah</button></div>`;
   if (!list.length) html += '<div class="empty"><p>Belum ada setting.</p></div>';
   else html += list.map(s => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(s.lapakNama)}</div><div class="list-item-sub">Merekap: <strong>${fmtRp(s.bonusMerekap)}</strong> · Tunjangan: <strong>${fmtRp(s.tunjanganLapak)}</strong></div></div><div class="list-item-actions"><button class="action-btn action-edit" data-act="edit-setting-payroll" data-id="${esc(s.id)}">${ico('edit','ico-sm')}</button><button class="action-btn action-del" data-act="del-setting-payroll" data-id="${esc(s.id)}">${ico('trash','ico-sm')}</button></div></div>`).join('');
@@ -1265,7 +1265,7 @@ function tabSettingPayroll() {
 function tabPayroll() {
   const bulan = S.payrollBulan || monthISO();
   const data = S.payrollData, hist = S.payrollHistory || [];
-  let html = `<h3 class="card-title">${ico('money')} Rekap Payroll</h3><div class="card"><div class="field"><label>Bulan</label><input type="month" data-payroll-bulan value="${bulan}" class="input field-sm"></div><button class="btn btn-primary btn-block btn-sm" data-act="load-payroll">Tampilkan</button></div>`;
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('money')} Payroll</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="setting-payroll">${ico('settings','ico-sm')} Pengaturan</button></div><div class="card"><div class="field"><label>Bulan</label><input type="month" data-payroll-bulan value="${bulan}" class="input field-sm"></div><button class="btn btn-primary btn-block btn-sm" data-act="load-payroll">Tampilkan</button></div>`;
   if (!data) {
     html += `<div class="alert alert-info">${ico('inbox','ico-sm')}<span>Pilih bulan lalu klik Tampilkan.</span></div>`;
     if (hist.length) {
@@ -1366,7 +1366,7 @@ function tabKonsinyasi() {
 function tabRiwayatBayarSupplier() {
   const list = S.riwayatBayarSupplier || [];
   const total = list.reduce((s, x) => s + (Number(x.total) || 0), 0);
-  let html = `<h3 class="card-title">${ico('file')} Riwayat Bayar Supplier</h3><div class="hero"><div class="hero-label">Total Dibayar</div><div class="hero-value">${fmtRp(total)}</div><div class="hero-sub">${list.length} pembayaran</div></div>`;
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('file')} Riwayat Bayar Supplier</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="konsinyasi">Kembali ke Tagihan</button></div><div class="hero"><div class="hero-label">Total Dibayar</div><div class="hero-value">${fmtRp(total)}</div><div class="hero-sub">${list.length} pembayaran</div></div>`;
   if (!list.length) html += '<div class="empty"><p>Belum ada riwayat.</p></div>';
   else html += list.map(r => `<div class="list-item"><div class="list-item-main"><div class="list-item-title">${esc(r.supplierNama)}</div><div class="list-item-sub">${esc(r.bayarAt)} · ${esc(r.bayarBy)}${r.metode ? " · " + esc(r.metode) : ""}</div><div class="text-xs text-gray mt-1">${Number(r.count) || 0} transaksi</div></div><div class="text-right"><div class="text-sm font-bold text-green">${fmtRp(r.total)}</div><button class="btn btn-ghost btn-sm mt-2" data-act="detail-riwayat-bayar-supplier" data-id="${esc(r.historyKey || '')}">Lihat rincian</button></div></div>`).join('');
   return html;
@@ -1392,7 +1392,7 @@ function showDetailRiwayatBayarSupplier(historyKey) {
 // ============================================
 function tabTemplateBox() {
   const list = S.templateBox || [];
-  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('package')} Template Box (${list.length})</h3><button class="btn btn-primary btn-sm" data-act="add-template-box">+ Tambah</button></div><p class="text-xs text-gray mb-3">Template paket kue untuk pesanan pelanggan.</p>`;
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('package')} Template Box (${list.length})</h3><div class="row" style="gap:4px"><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="pesanan-pelanggan">Pesanan</button><button class="btn btn-primary btn-sm" data-act="add-template-box">+ Tambah</button></div></div><p class="text-xs text-gray mb-3">Template paket kue untuk pesanan pelanggan.</p>`;
   if (!list.length) html += '<div class="empty">' + ico('package','ico') + '<p>Belum ada template box.</p></div>';
   else html += list.map(b => {
     const itemCount = b.items.reduce((s, it) => s + it.qty, 0);
@@ -1492,7 +1492,7 @@ function tabKalenderPesanan() {
   const today = todayISO();
   const pesananMap = {};
   if (data) data.forEach(d => { pesananMap[d.tanggal] = d; });
-  let html = `<h3 class="card-title">${ico('cal')} Kalender Pesanan</h3>
+  let html = `<div class="row-between mb-3"><h3 class="card-title" style="margin:0">${ico('cal')} Kalender Pesanan</h3><button class="btn btn-ghost btn-sm" data-act="tab" data-tab="pesanan-pelanggan">Daftar Pesanan</button></div>
     <div class="card"><div class="row" style="gap:8px;align-items:center"><button class="btn btn-ghost btn-sm" data-act="kalender-prev">${ico('chevron-left','ico-sm')}</button><input type="month" data-kalender-bulan value="${bulan}" class="input field-sm" style="flex:1;text-align:center"><button class="btn btn-ghost btn-sm" data-act="kalender-next">${ico('chevron-right','ico-sm')}</button></div><button class="btn btn-primary btn-block btn-sm mt-2" data-act="load-kalender">Muat Kalender</button></div>
     <div class="card"><div class="calendar-grid">`;
   html += ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(d => `<div class="calendar-header">${d}</div>`).join('');
@@ -2527,11 +2527,9 @@ function showMoreMenu() {
       { id:'tutup-buku', label:'Tutup Buku', icon:'lock' }
     ]},
     { title: 'Administrasi Karyawan', items: [
-      { id:'absensi-hari-ini', label:'Absensi Hari Ini', icon:'list' },
-      { id:'absensi', label:'Rekap Absensi', icon:'clock' },
+      { id:'absensi', label:'Absensi & Kehadiran', icon:'clock' },
       { id:'kasbon', label:'Kasbon', icon:'money' },
-      { id:'payroll', label:'Payroll & Riwayat Gaji', icon:'money' },
-      { id:'setting-payroll', label:'Pengaturan Payroll', icon:'settings' }
+      { id:'payroll', label:'Payroll & Riwayat Gaji', icon:'money' }
     ]},
     { title: 'Data & Pengaturan', items: [
       { id:'katalog', label:'Katalog Produk', icon:'box' },
