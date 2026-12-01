@@ -703,7 +703,7 @@ function summaryHTML() {
   if (total > 0 && penerimaan === 0) warnings.push('Penerimaan belum diisi. Masukkan jumlah tunai, QRIS, dan transfer yang benar-benar diterima.');
 
   return `<div style="flex:1">
-    ${warnings.length ? `<div class="text-xs text-red font-semibold mb-2">${warnings.map(esc).join('<br>')}</div>` : ''}
+    ${warnings.length ? `<div class="text-xs font-semibold mb-2" style="color:#1d4ed8">${warnings.map(esc).join('<br>')}</div>` : ''}
     <div class="row-between text-xs"><span>Penjualan</span><strong>${fmtRp(total)}</strong></div>
     ${tagihanBelumDibayar > 0 ? `<div class="row-between text-xs text-amber"><span>Sisa tagihan supplier (belum dibayar)</span><strong>${fmtRp(tagihanBelumDibayar)}</strong></div><p class="text-xs text-gray">Tagihan ini tetap tercatat. Tidak perlu dilunasi untuk mengirim laporan.</p>` : ''}
     <div class="row-between text-xs"><span>Tunai dipegang karyawan</span><span>${fmtRp(tunai)}</span></div>
@@ -1866,7 +1866,7 @@ function handleInput(e) {
     updateSummary();
     return;
   }
-  if (t.name === 'tunai' || t.name === 'qris' || t.dataset.pengNom !== undefined) updateSummary();
+  if (t.name === 'tunai' || t.name === 'qris' || t.name === 'transfer' || t.dataset.pengNom !== undefined) updateSummary();
 }
 
 function handleChange(e) {
