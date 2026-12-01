@@ -274,12 +274,16 @@ has(frontend, /total - totalTitipan - \(tunai \+ qris \+ transfer \+ pengeluaran
 // Admin navigation simplification: group related work and keep secondary views inside their parent screens.
 has(frontend, /function showMoreMenu\(\)[\s\S]*?Operasional & Stok[\s\S]*?Pengadaan[\s\S]*?Pesanan Pelanggan[\s\S]*?Supplier & Keuangan[\s\S]*?Administrasi Karyawan[\s\S]*?Data & Pengaturan[\s\S]*?Laporan & Analisis/, 'Admin menu must be organized into clear work groups');
 has(frontend, /placeholder="🔍 Cari fitur admin\.\.\."/, 'Admin menu search must use clear wording');
-for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-pelanggan','pesanan','konsinyasi','tutup-buku','absensi-hari-ini','absensi','kasbon','payroll','setting-payroll','katalog','suppliers','lapak','harga-tingkat','users','profil','laporan','analisis-performa','analytics','dashboard-profit']) {
+for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-pelanggan','pesanan','konsinyasi','tutup-buku','absensi','kasbon','payroll','katalog','suppliers','lapak','harga-tingkat','users','profil','laporan','analisis-performa','analytics','dashboard-profit']) {
   has(frontend, new RegExp("id:'" + id + "'"), 'Admin menu destination must remain available: ' + id);
 }
 has(frontend, /data-tab="kalender-pesanan"[^>]*>[^<]*|data-tab="kalender-pesanan"/, 'Calendar must remain accessible from customer orders');
 has(frontend, /data-tab="template-box"/, 'Box templates must remain accessible from customer orders');
 has(frontend, /data-tab="riwayat-bayar-supplier"/, 'Supplier payment history must remain accessible from supplier billing');
+has(frontend, /data-tab="absensi-hari-ini"/, 'Daily attendance must remain accessible from the attendance screen');
+has(frontend, /data-tab="absensi"/, 'Attendance recap must remain accessible from daily attendance');
+has(frontend, /data-tab="setting-payroll"/, 'Payroll settings must remain accessible from payroll');
+has(frontend, /data-tab="payroll"/, 'Payroll screen must remain accessible from payroll settings');
 
 
 // Admin home simplification: surface actionable summaries and keep the landing screen concise.
