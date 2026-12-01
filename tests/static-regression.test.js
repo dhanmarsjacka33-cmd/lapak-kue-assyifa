@@ -279,7 +279,7 @@ for (const id of ['distribusi','kartu-stok','belanja','jadwal','retur','pesanan-
 }
 has(frontend, /data-tab="kalender-pesanan"[^>]*>[^<]*|data-tab="kalender-pesanan"/, 'Calendar must remain accessible from customer orders');
 has(frontend, /data-tab="template-box"/, 'Box templates must remain accessible from customer orders');
-has(frontend, /data-tab="riwayat-bayar-supplier"/, 'Supplier payment history must remain accessible from supplier billing');
+has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier payment history must remain visible within supplier billing');
 has(frontend, /data-tab="absensi-hari-ini"/, 'Daily attendance must remain accessible from the attendance screen');
 has(frontend, /data-tab="absensi"/, 'Attendance recap must remain accessible from daily attendance');
 has(frontend, /data-tab="setting-payroll"/, 'Payroll settings must remain accessible from payroll');
