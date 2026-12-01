@@ -442,3 +442,8 @@ has(frontend, /function tabAbsensiHariIni\(compact = false\)/, 'Standalone atten
 has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier billing page must include payment history');
 has(frontend, /function tabRiwayatBayarSupplier\(compact = false\)/, 'Legacy supplier payment history route must remain available');
 has(frontend, /cached\('getRiwayatBayarSupplier',[\s\S]*?riwayatBayarSupplier\)/, 'Supplier page must load payment history data');
+
+has(backend, /function ensureHeadersNonDestructive\\(sheet, required\\)/, 'Legacy Setoran headers must be extended without shifting historical columns');
+has(backend, /ensureHeadersNonDestructive\\(setoranSheet, requiredSetoran\\)/, 'Daily submit must safely append missing Setoran headers before writing');
+has(frontend, /t\\.name === 'transfer'.*updateSummary\\(\\)/, 'Transfer receipt input must refresh the settlement summary immediately');
+has(frontend, /style="color:#1d4ed8"/, 'Empty receipt guidance must be informational rather than shown as an error');
