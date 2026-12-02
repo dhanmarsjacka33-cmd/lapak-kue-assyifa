@@ -1,6 +1,6 @@
 /**
- * Kue As-Syifa POS v5.16 — Backend
- * v5.16: Pembayaran supplier admin dicatat terpisah dari Kas Besar; pembatalan pembayaran karyawan divalidasi per alokasi.
+ * Kue As-Syifa POS v5.18 — Backend
+ * v5.18: Persetujuan setoran memigrasikan kolom audit legacy sebelum memproses transaksi.
  */
 
 const CONFIG = {
@@ -26,7 +26,7 @@ function _clearSheetCache(name) { if (name) { delete __sheetCache[name]; return;
 // ============================================================
 //  ENTRY
 // ============================================================
-function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.17', backendVersion: '5.17', setoranSchemaVersion: 3 }); }
+function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.18', backendVersion: '5.18', setoranSchemaVersion: 4 }); }
 
 function doPost(e) {
   try {
@@ -668,12 +668,12 @@ function ensureHeadersNonDestructive(sheet, required) {
   return missing;
 }
 
-// Kontrak skema transaksi Setoran versi 2.
+// Kontrak skema transaksi Setoran versi 4.
 // Aman dipanggil berulang: hanya menambahkan header yang belum ada di sisi kanan.
 function ensureSetoranSchemaNonDestructive_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const requiredBySheet = {
-    Setoran: ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status','jenisLaporan','supplierId','supplierNama'],
+    Setoran: ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status','jenisLaporan','supplierId','supplierNama','approvedAt','approvedBy'],
     SetoranDetail: ['id','setoranId','katalogId','qtyDrop','qtySisa','qtyLaku','hargaJual','hargaBeli','subtotal','tipePelanggan']
   };
   const result = {};
@@ -3216,6 +3216,13 @@ function apiApproveSetoran(token, idSetoran) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const setoranSheet = ss.getSheetByName('Setoran');
     const kasSheet = ss.getSheetByName('Kas');
+    // Jangan bergantung pada menu antrean pernah dibuka. Migrasikan kolom audit
+    // secara non-destruktif tepat sebelum membaca dan menyetujui setoran.
+    try {
+      ensureSetoranSchemaNonDestructive_();
+    } catch (migrationError) {
+      return { success:false, message:'Migrasi struktur Setoran gagal. Persetujuan dibatalkan dan data transaksi tidak diubah: ' + migrationError.message };
+    }
     const data = setoranSheet.getDataRange().getValues();
     const h = data[0];
     if (!hasHeaders(setoranSheet, ['id','status','totalSistem','totalTunai','totalQris','pengeluaran','lapakId','userId','tanggal','approvedAt','approvedBy'])) {

@@ -475,6 +475,12 @@ has(frontend, /t\.name === 'transfer'.*updateSummary\(\)/, 'Transfer receipt inp
 has(frontend, /style="color:#1d4ed8"/, 'Empty receipt guidance must be informational rather than shown as an error');
 
 
+// Legacy approval compatibility: migration must include audit columns and run on the approval path.
+has(backend, /Setoran: \[[^\]]*'approvedAt','approvedBy'/,
+  'Legacy Setoran migration must add the approval audit columns required by apiApproveSetoran');
+has(backend, /function apiApproveSetoran\(token, idSetoran\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)[\s\S]*?const data = setoranSheet\.getDataRange\(\)\.getValues\(\)/,
+  'Approving a Setoran must migrate legacy headers before reading and validating the transaction');
+
 // Setoran schema v2: migrate non-destructively before admin review and again before submit.
 has(backend, /function ensureSetoranSchemaNonDestructive_\(\)[\s\S]*?SetoranDetail: \['id','setoranId','katalogId','qtyDrop','qtySisa','qtyLaku'/,
   'Setoran schema migration must cover both header and detail sheets');
@@ -482,7 +488,7 @@ has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSc
   'Opening the admin setoran queue must migrate the schema before reading records');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
-has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.16', backendVersion: '5\.16', setoranSchemaVersion: 3 \}\); \}/,
+has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.18', backendVersion: '5\.18', setoranSchemaVersion: 4 \}\); \}/,
   'Backend GET health response must expose the deployed Setoran schema version');
 
 
