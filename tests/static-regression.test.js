@@ -459,8 +459,8 @@ has(backend, /function getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin sup
 const supplierHistoryStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
 const supplierHistoryEnd = backend.indexOf('function apiGetKonsinyasiDetailSupplier(', supplierHistoryStart);
 const supplierHistoryCode = backend.slice(supplierHistoryStart, supplierHistoryEnd);
-has(supplierHistoryCode, /if \(!kasId\) return;[\s\S]*?New admin payments and employee payments are read from their dedicated books/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
-has(backend, /if \(!kasId\) return;[\s\S]*?New admin payments and employee payments are read from their dedicated books/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
+has(supplierHistoryCode, /Legacy admin history is shown only for records linked to a real Kas row\.[\s\S]*?if \(!kasId\) return;/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
+has(backend, /Legacy admin history is shown only for records linked to a real Kas row\.[\s\S]*?if \(!kasId\) return;/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
 
 // Supplier billing and payment history are presented together without removing the legacy route.
 has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier billing page must include payment history');
