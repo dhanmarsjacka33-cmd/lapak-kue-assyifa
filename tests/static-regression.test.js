@@ -457,6 +457,7 @@ has(backend, /name: 'PembayaranSupplierAdmin'/, 'Dedicated admin supplier paymen
 has(adminSupplierPayCode, /Log pembayaran supplier gagal, transaksi tetap tersimpan/, 'Audit log failure must not mask a completed supplier payment');
 has(backend, /function getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin supplier payment ledger must be created non-destructively when needed');
 has(backend, /getSheetByName\('PembayaranSupplierAdmin'\)[\s\S]*?historyKey:'ADMIN_'/, 'Admin supplier payment history must be readable independently of the Kas ledger');
+has(backend, /if \(!kasId\) return;[\s\S]*?New admin payments and employee payments are read from their dedicated books/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
 
 // Supplier billing and payment history are presented together without removing the legacy route.
 has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier billing page must include payment history');
