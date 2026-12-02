@@ -482,3 +482,18 @@ has(frontend, /Menunggu Pemeriksaan Admin · /, 'Employee must see which supplie
 has(frontend, /supplierReport \? 'Detail Laporan Supplier' : 'Detail Setoran'/, 'Admin detail view must identify an individual supplier report');
 has(frontend, /supplierReportIds\.has\(String\(x\.setoranId\)\)/, 'Daily recap preview must include supplier payments already linked to supplier reports');
 has(frontend, /const sentSupplierIds = new Set\(\(d\.supplierReports \|\| \[\]\)\.map/, 'Daily recap must exclude supplier items already submitted separately, including rejected reports');
+
+has(backend, /submitSupplierRekap: p => apiSubmitSupplierRekap\(p\.token, p\.payload\)/, 'A supplier-specific submit route must be exposed to employee clients');
+has(backend, /function apiSubmitSupplierRekap\(token, payload\)/, 'Each supplier report must be written by its own backend submission path');
+has(backend, /jenisLaporan:'supplier',supplierId,supplierNama:supplier\.nama/, 'Supplier submissions must be explicitly identified in the Setoran sheet');
+has(backend, /totalTunai:0,totalQris:0,totalTransfer:0,totalSistem,pengeluaran:0,expectedSetoran:0/, 'Supplier-only Setoran rows must not duplicate daily cash receipts or shared expenses');
+has(backend, /const penerimaanAktual = isSupplierReport \? 0 : totalTunai \+ qris \+ transfer/, 'Approving a supplier report must not post duplicate money into main cash');
+has(backend, /const supplierRowsHariIni = setoranHariIni\.filter\(isSupplierSetoran_\)/, 'Daily recap must recognize both active and rejected supplier-specific reports');
+has(backend, /totalPenjualanUntukSelisih = totalSistem \+ supplierRowsAktif\.reduce/, 'Daily reconciliation must combine submitted supplier sales with remaining daily sales');
+has(backend, /previousQtyByCatalog/, 'Resubmitting a rejected supplier report must reconcile stock quantity changes rather than subtract stock twice');
+has(backend, /function isSupplierSetoran_\(row\)/, 'New supplier report rows must be distinguishable from legacy daily Setoran rows');
+has(backend, /jenisLaporan:isSupplierSetoran_\(header\) \? 'supplier' : 'harian'/, 'Admin detail endpoint must return the report type and supplier name');
+has(frontend, /Menunggu Pemeriksaan Admin · /, 'Employee must see which supplier has entered the admin review queue');
+has(frontend, /supplierReport \? 'Detail Laporan Supplier' : 'Detail Setoran'/, 'Admin detail view must identify an individual supplier report');
+has(frontend, /supplierReportIds\.has\(String\(x\.setoranId\)\)/, 'Daily recap preview must include supplier payments already linked to supplier reports');
+has(frontend, /const sentSupplierIds = new Set\(\(d\.supplierReports \|\| \[\]\)\.map/, 'Daily recap must exclude supplier items already submitted separately, including rejected reports');
