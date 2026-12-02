@@ -458,3 +458,11 @@ has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSche
   'Employee submit must retain the schema migration as a second safety gate');
 has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.13', backendVersion: '5\.13', setoranSchemaVersion: 2 \}\); \}/,
   'Backend GET health response must expose the deployed Setoran schema version');
+
+
+// Restore the per-supplier report preparation controls and API call.
+has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Daily recap must show a separate preparation action for each supplier');
+has(frontend, /data-act="prepare-rekap-supplier"/, 'Each supplier must have its own report preparation action');
+has(frontend, /function prepareRekapDraft\(supplierId\)[\s\S]*?api\('saveRekapDraft'/, 'Supplier preparation must send only that supplier items to the draft endpoint');
+has(frontend, /if \(a === 'prepare-rekap-supplier'\) return prepareRekapDraft\(id\)/, 'Supplier action must pass the selected supplier ID');
+has(backend, /saveRekapDraft: p => apiSaveRekapDraft\(p\.token, p\.payload\)/, 'Supplier draft endpoint must remain connected');
