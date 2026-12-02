@@ -2870,77 +2870,144 @@ function apiKaryawanBayarSupplier(token, payload) {
 function apiBatalBayarTitipan(token, bayarId) {
   const sess = requireRole(token, ['karyawan']);
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) return { success: false, message: 'Sistem sibuk. Coba lagi.' };
+  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) return { success:false, message:'Sistem sibuk. Coba lagi.' };
   try {
-    if (!bayarId) return { success: false, message: 'ID pembayaran wajib.' };
+    if (!bayarId) return { success:false, message:'ID pembayaran wajib.' };
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const bayarSheet = ss.getSheetByName('BayarTitipanKaryawan');
-    if (!bayarSheet) return { success: false, message: 'Sheet tidak ditemukan.' };
+    const ks = ss.getSheetByName('Konsinyasi');
+    if (!bayarSheet || !ks) return { success:false, message:'Sheet pembayaran atau tagihan supplier tidak ditemukan. Tidak ada perubahan.' };
+    const requiredPaymentHeaders = ['id','setoranId','konsinyasiIds','status','lapakId','supplierId','totalBayar'];
+    const requiredInvoiceHeaders = ['id','supplierId','lapakId','qtyLaku','hargaTitip','utang','status','bayarAt','bayarBy','kasId','catatan'];
+    if (!hasHeaders(bayarSheet, requiredPaymentHeaders) || !hasHeaders(ks, requiredInvoiceHeaders)) {
+      return { success:false, message:'Kolom penting pembayaran/tagihan belum lengkap. Pembatalan dihentikan agar saldo supplier tidak berubah salah.' };
+    }
+
     const bData = bayarSheet.getDataRange().getValues();
     const bH = bData[0].map(x => String(x).trim());
-    const iId = bH.indexOf('id'), iSetoran = bH.indexOf('setoranId');
-    const iIds = bH.indexOf('konsinyasiIds'), iStatus = bH.indexOf('status');
-    const iLapak = bH.indexOf('lapakId');
+    const iId=bH.indexOf('id'), iSetoran=bH.indexOf('setoranId'), iIds=bH.indexOf('konsinyasiIds');
+    const iStatus=bH.indexOf('status'), iLapak=bH.indexOf('lapakId'), iSupplier=bH.indexOf('supplierId'), iTotal=bH.indexOf('totalBayar');
+    let paymentRow=-1, rawAllocations='', status='Active', lapakId='', supplierId='', paymentTotal=0, setoranId='';
+    for (let i=1;i<bData.length;i++) {
+      if (String(bData[i][iId]) !== String(bayarId)) continue;
+      paymentRow=i+1;
+      rawAllocations=String(bData[i][iIds] || '').trim();
+      status=String(bData[i][iStatus] || 'Active');
+      lapakId=String(bData[i][iLapak] || '');
+      supplierId=String(bData[i][iSupplier] || '');
+      paymentTotal=Number(bData[i][iTotal]);
+      setoranId=String(bData[i][iSetoran] || '');
+      break;
+    }
+    if (paymentRow < 0) return { success:false, message:'Data pembayaran tidak ditemukan.' };
+    if (status === 'Cancelled') return { success:false, message:'Pembayaran sudah dibatalkan sebelumnya.' };
+    if (status !== 'Active') return { success:false, message:'Status pembayaran tidak valid. Hubungi admin untuk pemeriksaan.' };
+    if (lapakId !== String(sess.lapakId)) return { success:false, message:'Anda tidak punya akses ke data ini.' };
+    if (setoranId) return { success:false, message:'Sudah masuk rekap setoran. Hubungi admin untuk koreksi.' };
+    if (!Number.isSafeInteger(paymentTotal) || paymentTotal <= 0 || !supplierId) {
+      return { success:false, message:'Total atau supplier pada pembayaran tidak valid. Hubungi admin untuk pemeriksaan.' };
+    }
 
-    let rowIdx = -1, konsinyasiIdsStr = '', status = 'Active', lapakId = '', setoranId = '';
-    for (let i = 1; i < bData.length; i++) {
-      if (String(bData[i][iId]) === String(bayarId)) {
-        konsinyasiIdsStr = String(bData[i][iIds] || '');
-        status = String(bData[i][iStatus] || 'Active');
-        lapakId = bData[i][iLapak];
-        setoranId = String(bData[i][iSetoran] || '');
-        rowIdx = i + 1;
-        break;
+    // Format lama hanya menyimpan ID invoice tanpa nominal per invoice.
+    // Menebak pembagian nominal saat pembatalan dapat membuat saldo supplier salah.
+    // Tetap izinkan pembacaan histori lama, tetapi minta admin menangani pembatalannya.
+    if (!rawAllocations.startsWith('[')) {
+      return { success:false, message:'Pembayaran lama belum menyimpan rincian nominal per tagihan. Pembatalan otomatis dihentikan agar saldo tidak salah; minta admin memeriksa transaksi ini.' };
+    }
+
+    let allocations;
+    try { allocations = JSON.parse(rawAllocations); }
+    catch (e) { return { success:false, message:'Rincian alokasi pembayaran rusak. Tidak ada perubahan; minta admin memeriksa transaksi ini.' }; }
+    if (!Array.isArray(allocations) || !allocations.length) {
+      return { success:false, message:'Rincian alokasi pembayaran kosong atau tidak valid. Tidak ada perubahan.' };
+    }
+
+    const allocationMap = {};
+    let allocatedTotal=0;
+    for (const allocation of allocations) {
+      const itemId=String(allocation && allocation.id || '').trim();
+      const amount=Number(allocation && allocation.amount);
+      if (!itemId || !Number.isSafeInteger(amount) || amount <= 0) {
+        return { success:false, message:'Ada rincian nominal tagihan yang tidak valid. Tidak ada perubahan.' };
+      }
+      if (Object.prototype.hasOwnProperty.call(allocationMap,itemId)) {
+        return { success:false, message:'Rincian invoice ganda ditemukan. Tidak ada perubahan; minta admin memeriksa transaksi.' };
+      }
+      allocationMap[itemId]=amount;
+      allocatedTotal+=amount;
+      if (!Number.isSafeInteger(allocatedTotal)) {
+        return { success:false, message:'Total alokasi pembayaran melebihi batas angka yang aman. Tidak ada perubahan.' };
       }
     }
-    if (rowIdx === -1) return { success: false, message: 'Data pembayaran tidak ditemukan.' };
-    if (status === 'Cancelled') return { success: false, message: 'Sudah dibatalkan sebelumnya.' };
-    if (String(lapakId) !== String(sess.lapakId)) return { success: false, message: 'Anda tidak punya akses ke data ini.' };
-    if (setoranId) return { success: false, message: 'Sudah masuk rekap setoran. Hubungi admin untuk koreksi.' };
+    if (allocatedTotal !== paymentTotal) {
+      return { success:false, message:'Jumlah alokasi invoice tidak sama dengan total pembayaran. Pembatalan dihentikan agar saldo supplier tetap akurat.' };
+    }
 
-    let allocations = [], legacyIds = [];
-    if (konsinyasiIdsStr.trim().startsWith('[')) {
-      try { allocations = JSON.parse(konsinyasiIdsStr).filter(x => x && x.id); }
-      catch (e) { return {success:false,message:'Rincian alokasi pembayaran tidak valid. Minta admin memeriksa transaksi ini.'}; }
-    } else legacyIds = konsinyasiIdsStr.split(',').map(s => s.trim()).filter(Boolean);
-    const allocationMap = {};
-    allocations.forEach(x => { allocationMap[String(x.id)] = (allocationMap[String(x.id)] || 0) + Math.max(0,Number(x.amount)||0); });
-    legacyIds.forEach(x => { allocationMap[x] = null; });
-    const ks = ss.getSheetByName('Konsinyasi');
-    const kData = ks.getDataRange().getValues();
-    const kH = kData[0];
-    const kId=kH.indexOf('id'), kStatus=kH.indexOf('status'), kUtang=kH.indexOf('utang');
+    const kData=ks.getDataRange().getValues();
+    const kH=kData[0].map(x=>String(x).trim());
+    const kId=kH.indexOf('id'), kSupplier=kH.indexOf('supplierId'), kLapak=kH.indexOf('lapakId');
+    const kQty=kH.indexOf('qtyLaku'), kPrice=kH.indexOf('hargaTitip'), kStatus=kH.indexOf('status'), kUtang=kH.indexOf('utang');
     const kBayarAt=kH.indexOf('bayarAt'), kBayarBy=kH.indexOf('bayarBy'), kKasId=kH.indexOf('kasId'), kCatatan=kH.indexOf('catatan');
-    let reverted=0;
+    const invoiceRows={};
+    for(let i=1;i<kData.length;i++) {
+      const id=String(kData[i][kId] || '');
+      if(Object.prototype.hasOwnProperty.call(allocationMap,id)) {
+        if(invoiceRows[id]) return { success:false, message:'ID invoice ganda ditemukan pada data supplier. Pembatalan dihentikan dan perlu pemeriksaan admin.' };
+        invoiceRows[id]={row:i+1,values:kData[i]};
+      }
+    }
+
+    // Validasi SELURUH invoice sebelum menulis apa pun: semua harus milik lapak
+    // dan supplier yang sama, statusnya masih dapat dipulihkan, serta saldo
+    // setelah pembatalan tidak boleh melampaui nilai tagihan aslinya.
+    const restorePlan=[];
+    for(const itemId of Object.keys(allocationMap)) {
+      const invoice=invoiceRows[itemId];
+      if(!invoice) return { success:false, message:'Invoice '+itemId+' tidak ditemukan. Tidak ada perubahan.' };
+      const values=invoice.values, amount=allocationMap[itemId];
+      if(String(values[kLapak])!==lapakId || String(values[kSupplier])!==supplierId) {
+        return { success:false, message:'Invoice '+itemId+' bukan milik lapak dan supplier pada pembayaran ini. Tidak ada perubahan.' };
+      }
+      const invoiceStatus=String(values[kStatus] || '');
+      if(!['Pending','Bayar'].includes(invoiceStatus)) {
+        return { success:false, message:'Status invoice '+itemId+' tidak dapat dipulihkan otomatis. Minta admin memeriksa transaksi.' };
+      }
+      const current=Number(values[kUtang]), qty=Number(values[kQty]), price=Number(values[kPrice]);
+      const original=qty*price, restored=current+amount;
+      if(!Number.isSafeInteger(current) || current<0 || !Number.isSafeInteger(qty) || qty<0 ||
+         !Number.isSafeInteger(price) || price<0 || !Number.isSafeInteger(original) ||
+         !Number.isSafeInteger(restored) || restored>original) {
+        return { success:false, message:'Saldo invoice '+itemId+' tidak cocok dengan tagihan asal. Tidak ada perubahan; minta admin memeriksa data.' };
+      }
+      restorePlan.push({id:itemId,row:invoice.row,amount,current,restored});
+    }
+
     const journal=beginWriteJournal(['Konsinyasi','BayarTitipanKaryawan']);
     try {
-      for(let i=1;i<kData.length;i++){
-        const itemId=String(kData[i][kId]);
-        if(!Object.prototype.hasOwnProperty.call(allocationMap,itemId))continue;
-        if(allocationMap[itemId]!==null&&kUtang>=0){
-          const current=Number(kData[i][kUtang])||0;
-          journalSetValue(journal,ks,i+1,kUtang+1,current+allocationMap[itemId]);
-        }
-        journalSetValue(journal,ks,i+1,kStatus+1,'Pending');
-        if(kBayarAt>=0)journalSetValue(journal,ks,i+1,kBayarAt+1,'');
-        if(kBayarBy>=0)journalSetValue(journal,ks,i+1,kBayarBy+1,'');
-        if(kKasId>=0)journalSetValue(journal,ks,i+1,kKasId+1,'');
+      restorePlan.forEach(item=>{
+        // Pembatalan hanya mengembalikan nominal alokasi transaksi ini,
+        // bukan seluruh invoice, sehingga pembayaran lain tetap diperhitungkan.
+        journalSetValue(journal,ks,item.row,kUtang+1,item.current+allocationMap[item.id]);
+        journalSetValue(journal,ks,item.row,kStatus+1,'Pending');
+        if(kBayarAt>=0)journalSetValue(journal,ks,item.row,kBayarAt+1,'');
+        if(kBayarBy>=0)journalSetValue(journal,ks,item.row,kBayarBy+1,'');
+        if(kKasId>=0)journalSetValue(journal,ks,item.row,kKasId+1,'');
         if(kCatatan>=0){
-          const prev=String(ks.getRange(i+1,kCatatan+1).getValue()||'');
-          journalSetValue(journal,ks,i+1,kCatatan+1,(prev?prev+' | ':'')+'DIBATALKAN oleh '+sess.name);
+          const prev=String(ks.getRange(item.row,kCatatan+1).getValue()||'');
+          journalSetValue(journal,ks,item.row,kCatatan+1,(prev?prev+' | ':'')+'PEMBAYARAN '+bayarId+' DIBATALKAN oleh '+sess.name+'; saldo dipulihkan '+fmtRpLocal(item.amount));
         }
-        reverted++;
-      }
-      journalSetValue(journal,bayarSheet,rowIdx,iStatus+1,'Cancelled');
+      });
+      journalSetValue(journal,bayarSheet,paymentRow,iStatus+1,'Cancelled');
     } catch(e) {
-      try{rollbackWriteJournal(journal);}catch(rollbackError){return {success:false,message:'Pembatalan gagal dan rollback perlu pemeriksaan admin: '+e.message+' | '+rollbackError.message};}
-      return {success:false,message:'Pembatalan gagal. Tidak ada perubahan yang dipertahankan: '+e.message};
+      try { rollbackWriteJournal(journal); }
+      catch(rollbackError) { return { success:false, message:'Pembatalan gagal dan pemulihan otomatis perlu pemeriksaan admin: '+e.message+' | '+rollbackError.message }; }
+      _clearSheetCache();
+      return { success:false, message:'Pembatalan gagal. Tidak ada perubahan yang dipertahankan: '+e.message };
     }
     _clearSheetCache();
-    return { success: true, message: 'Pembayaran dibatalkan. ' + reverted + ' transaksi kembali pending.', reverted };
+    return { success:true, message:'Pembayaran dibatalkan. '+restorePlan.length+' rincian tagihan dipulihkan sebesar '+fmtRpLocal(paymentTotal)+'.', reverted:restorePlan.length };
   } finally { lock.releaseLock(); }
 }
-
 // ============================================================
 //  ADMIN DASHBOARD & SETORAN
 // ============================================================
