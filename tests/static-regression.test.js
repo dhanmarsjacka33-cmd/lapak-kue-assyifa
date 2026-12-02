@@ -237,7 +237,7 @@ const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 has(indexHtml, /app\.js\?v=9\.1/, 'Main app must request the new frontend asset version');
 has(testingHtml, /app\.js\?v=9\.1/, 'Testing page must request the new frontend asset version');
 has(testingHtml, /<script src="app\.js\?v=9\.1" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v30/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /kueassyifa-v31/, 'Service worker cache must be invalidated for the new release');
 has(serviceWorker, /app\.js\?v=9\.1/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
@@ -302,7 +302,7 @@ has(frontend, /async function reopenRejectedSetoran\(id\)/, 'Admin must confirm 
 has(frontend, /Koreksi angka/, 'Rejected setoran history must allow correction of settlement figures');
 has(indexHtml, /app\.js\?v=9\.1/, 'Main app must request the rejected-setoran correction UI version');
 has(testingHtml, /app\.js\?v=9\.1/, 'Testing page must request the rejected-setoran correction UI version');
-has(serviceWorker, /kueassyifa-v30/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
+has(serviceWorker, /kueassyifa-v31/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
 has(serviceWorker, /app\.js\?v=9\.1/, 'Service worker must preload the rejected-setoran correction UI version');
 
 // Admin setoran inbox: always fetch fresh and never hide pending rows behind history filters.
@@ -313,7 +313,7 @@ has(frontend, /Filter hanya diterapkan pada riwayat/, 'Date, outlet and status f
 has(frontend, /refresh-setoran/, 'Setoran UI must expose a refresh control');
 has(indexHtml, /app\.js\?v=9\.1/, 'Main app must request fresh setoran inbox version');
 has(testingHtml, /app\.js\?v=9\.1/, 'Testing app must request fresh setoran inbox version');
-has(serviceWorker, /kueassyifa-v30/, 'Service worker cache must be invalidated for fresh setoran inbox');
+has(serviceWorker, /kueassyifa-v31/, 'Service worker cache must be invalidated for fresh setoran inbox');
 has(serviceWorker, /app\.js\?v=9\.1/, 'Service worker must preload fresh setoran inbox version');
 
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
