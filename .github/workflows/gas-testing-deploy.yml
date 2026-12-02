@@ -1,3 +1,4 @@
+# Keep the Testing GAS deployment synchronized with backend schema migrations on main.
 name: Deploy GAS TESTING
 
 on:
