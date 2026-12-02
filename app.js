@@ -624,6 +624,17 @@ function renderDropForm(d) {
 }
 
 
+function renderSupplierDraftButtons(d) {
+  const groups = new Map();
+  (d.distribusi || []).filter(x => x.tipeTransaksi === 'TitipJual' && x.supplierId).forEach(x => {
+    const id = String(x.supplierId);
+    if (!groups.has(id)) groups.set(id, String(x.supplierNama || id));
+  });
+  return Array.from(groups.entries()).map(([id,nama]) =>
+    '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">Siapkan Laporan ' + esc(nama) + '</button>'
+  ).join('');
+}
+
 function renderRekapForm(d) {
   // Semua produk tetap ditampilkan; kue titipan diletakkan di bagian paling atas.
   const rekapItems = (d.distribusi || []).slice().sort((a, b) => Number(b.tipeTransaksi === 'TitipJual') - Number(a.tipeTransaksi === 'TitipJual'));
@@ -654,9 +665,11 @@ function renderRekapForm(d) {
             <span class="text-green font-bold" data-sub="${esc(it.katalogId)}">${fmtRp((it.qtyDrop - (S.rekap[it.katalogId] || 0)) * it.hargaJual)}</span>
           </div>
         </div>`).join('')}
-      <div class="alert alert-info mt-3">
-        <strong>Tagihan supplier dibuat otomatis.</strong>
-        <span class="text-xs">Tidak perlu mengisi atau menyiapkan supplier satu per satu. Saat laporan utama dikirim, seluruh penjualan kue titipan akan masuk ke tagihan supplier masing-masing. Tagihan yang belum dibayar tetap tercatat dan boleh dibayar kemudian.</span>
+      <div class="card-flat" style="padding:12px;margin-top:12px;background:var(--amber-50);border:1px solid rgba(245,158,11,.3)">
+        <p class="text-sm font-semibold mb-1">Laporan Sisa per Supplier</p>
+        <p class="text-xs text-gray mb-2">Siapkan laporan supplier satu per satu. Supplier lain yang belum selesai tidak menghalangi. Pembayaran boleh menyusul dan menjadi saldo kewajiban lapak.</p>
+        ${renderSupplierDraftButtons(d)}
+        <button class="btn btn-ghost btn-block btn-sm" data-act="prepare-rekap-draft">Siapkan Semua Supplier</button>
       </div>
       <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:10px">
         <p class="text-xs font-semibold mb-2">Pengeluaran Lapak (opsional)</p>
@@ -1606,6 +1619,8 @@ function handleClick(e) {
   if (a === 'cancel-drop-edit') { if (S.karyawan) S.karyawan.editingDrop = false; return render(); }
   if (a === 'save-drop-edit') return karyawanEditDrop();
   if (a === 'submit-rekap') return doSubmitRekap();
+  if (a === 'prepare-rekap-draft') return prepareRekapDraft();
+  if (a === 'prepare-rekap-supplier') return prepareRekapDraft(id);
   if (a === 'add-peng') return addPengRow();
   if (a === 'del-peng') { const r = e.target.closest('[data-peng-row]'); if (r) r.remove(); return updateSummary(); }
   if (a === 'ajukan-kasbon') return formKasbon(false);
@@ -2149,6 +2164,26 @@ async function karyawanEditDrop() {
     render();
   } catch (e) { toast(e.message, 'error'); }
   finally { if (button && button.isConnected) { button.disabled = false; button.textContent = 'Simpan Perubahan'; } }
+}
+
+async function prepareRekapDraft(supplierId) {
+  if (S.submitting) return;
+  const d = S.karyawan;
+  if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) return toast('Data drop belum tersedia.', 'error');
+  const selected = supplierId ? d.distribusi.filter(x => String(x.supplierId) === String(supplierId) && x.tipeTransaksi === 'TitipJual') : d.distribusi.filter(x => x.tipeTransaksi === 'TitipJual');
+  if (!selected.length) return toast('Tidak ada produk titip jual untuk supplier ini.', 'error');
+  const items = selected.map(x => ({ katalogId:x.katalogId, qtySisa:Math.max(0, Math.min(Number(S.rekap[x.katalogId])||0, Number(x.qtyDrop)||0)) }));
+  S.submitting = true; showLoader();
+  try {
+    const r = await api('saveRekapDraft', {token:S.token, payload:{tanggal:d.tanggal,items}});
+    toast(r.message || 'Laporan supplier disiapkan.', r.success ? 'success' : 'error');
+    if (r.success) {
+      const [titipan] = await Promise.all([api('getTitipanKaryawan',{token:S.token}),reloadKaryawan()]);
+      S.titipanKaryawan = titipan || {pending:[],sudahBayar:[]};
+      if (S.tab === 'titipan') updateKaryawanBody(); else render();
+    }
+  } catch(e) { toast(e.message,'error'); }
+  finally { hideLoader(); S.submitting = false; }
 }
 
 async function doSubmitRekap() {
