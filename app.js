@@ -631,7 +631,7 @@ function renderSupplierDraftButtons(d) {
     if (!groups.has(id)) groups.set(id, String(x.supplierNama || id));
   });
   return Array.from(groups.entries()).map(([id,nama]) =>
-    '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">Siapkan Laporan ' + esc(nama) + '</button>'
+    '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">Kirim Laporan ' + esc(nama) + '</button>'
   ).join('');
 }
 
