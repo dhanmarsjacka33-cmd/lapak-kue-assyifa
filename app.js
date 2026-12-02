@@ -2171,7 +2171,7 @@ async function karyawanEditDrop() {
   finally { if (button && button.isConnected) { button.disabled = false; button.textContent = 'Simpan Perubahan'; } }
 }
 
-async async function prepareRekapDraft(supplierId) {
+async function prepareRekapDraft(supplierId) {
   if (S.submitting) return;
   const d = S.karyawan;
   if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) return toast('Data drop belum tersedia.', 'error');
