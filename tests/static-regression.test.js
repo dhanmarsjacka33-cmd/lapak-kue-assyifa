@@ -234,11 +234,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=9\.2/, 'Main app must request the new frontend asset version');
+has(indexHtml, /app\.js\?v=9\.3/, 'Main app must request the new frontend asset version');
 has(testingHtml, /app\.js\?v=9\.2/, 'Testing page must request the new frontend asset version');
 has(testingHtml, /<script src="app\.js\?v=9\.2" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
 has(serviceWorker, /kueassyifa-v32/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=9\.2/, 'Service worker static asset list must preload the new frontend version');
+has(serviceWorker, /app\.js\?v=9\.3/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -300,10 +300,10 @@ has(backend, /Rincian penjualan, stok, dan tagihan supplier tetap memakai data s
 has(frontend, /reopen-rejected-setoran/, 'Rejected setoran history must offer a safe re-review action');
 has(frontend, /async function reopenRejectedSetoran\(id\)/, 'Admin must confirm before reopening a rejected setoran');
 has(frontend, /Koreksi angka/, 'Rejected setoran history must allow correction of settlement figures');
-has(indexHtml, /app\.js\?v=9\.2/, 'Main app must request the rejected-setoran correction UI version');
+has(indexHtml, /app\.js\?v=9\.3/, 'Main app must request the rejected-setoran correction UI version');
 has(testingHtml, /app\.js\?v=9\.2/, 'Testing page must request the rejected-setoran correction UI version');
 has(serviceWorker, /kueassyifa-v32/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
-has(serviceWorker, /app\.js\?v=9\.2/, 'Service worker must preload the rejected-setoran correction UI version');
+has(serviceWorker, /app\.js\?v=9\.3/, 'Service worker must preload the rejected-setoran correction UI version');
 
 // Admin setoran inbox: always fetch fresh and never hide pending rows behind history filters.
 has(frontend, /'setoran': \(\) => api\('getSetoranList', \{ token: S\.token, filter: \{\} \}\)/, 'Admin setoran inbox must bypass cache and fetch all statuses on tab open');
@@ -311,10 +311,10 @@ has(frontend, /const pending = list\.filter\(s => s\.status === 'pending'\);[\s\
 has(frontend, /async function refreshSetoran\(\)/, 'Admin must have a manual fresh reload for the setoran inbox');
 has(frontend, /Filter hanya diterapkan pada riwayat/, 'Date, outlet and status filters must not hide pending inbox items');
 has(frontend, /refresh-setoran/, 'Setoran UI must expose a refresh control');
-has(indexHtml, /app\.js\?v=9\.2/, 'Main app must request fresh setoran inbox version');
+has(indexHtml, /app\.js\?v=9\.3/, 'Main app must request fresh setoran inbox version');
 has(testingHtml, /app\.js\?v=9\.2/, 'Testing app must request fresh setoran inbox version');
 has(serviceWorker, /kueassyifa-v32/, 'Service worker cache must be invalidated for fresh setoran inbox');
-has(serviceWorker, /app\.js\?v=9\.2/, 'Service worker must preload fresh setoran inbox version');
+has(serviceWorker, /app\.js\?v=9\.3/, 'Service worker must preload fresh setoran inbox version');
 
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
