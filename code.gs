@@ -79,6 +79,7 @@ const ROUTES = {
   editDropStok: p => apiEditDropStok(p.token, p.items),
   submitRekap: p => apiSubmitRekap(p.token, p.payload),
   saveRekapDraft: p => apiSaveRekapDraft(p.token, p.payload),
+  submitSupplierRekap: p => apiSubmitSupplierRekap(p.token, p.payload),
   getAdminDashboard: p => apiGetAdminDashboard(p.token),
   getSetoranList: p => apiGetSetoranList(p.token, p.filter),
   getSetoranDetail: p => apiGetSetoranDetail(p.token, p.id),
@@ -596,7 +597,7 @@ function ensureHeadersNonDestructive(sheet, required) {
 function ensureSetoranSchemaNonDestructive_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const requiredBySheet = {
-    Setoran: ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status'],
+    Setoran: ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status','jenisLaporan','supplierId','supplierNama'],
     SetoranDetail: ['id','setoranId','katalogId','qtyDrop','qtySisa','qtyLaku','hargaJual','hargaBeli','subtotal','tipePelanggan']
   };
   const result = {};
@@ -783,24 +784,28 @@ function tableRow(label, value, isBold) {
 
 function notifySetoranMasuk(setoran, lapakNama) {
   const to = getAdminEmail();
+  const isSupplier = String(setoran && setoran.jenisLaporan) === 'supplier';
+  const subjectLabel = isSupplier ? 'Laporan Supplier ' + (setoran.supplierNama || '') + ' dari ' + lapakNama : 'Setoran Baru dari ' + lapakNama;
+  const description = isSupplier ? 'Laporan penjualan supplier <strong>' + (setoran.supplierNama || '') + '</strong> dari lapak <strong>' + lapakNama + '</strong> menunggu pemeriksaan.' : 'Setoran baru dari <strong>' + lapakNama + '</strong> menunggu persetujuan Anda.';
   if (!to) {
-    catatNotifikasi('setoran-masuk', 'admin', 'Setoran Baru dari ' + lapakNama, 'Setoran Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID'), setoran.id, 'in-app');
+    catatNotifikasi('setoran-masuk', 'admin', subjectLabel, (isSupplier ? 'Penjualan supplier ' : 'Setoran ') + 'Rp ' + (Number(isSupplier ? setoran.totalSistem : setoran.expectedSetoran) || 0).toLocaleString('id-ID'), setoran.id, 'in-app');
     return;
   }
-  const subjek = '🍪 Setoran Baru: ' + lapakNama;
-  const content = `<p style="margin:0 0 16px;color:#334155;font-size:14px;">Setoran baru dari <strong>${lapakNama}</strong> menunggu persetujuan Anda.</p><table style="width:100%;border-collapse:collapse;background:#f8fafc;border-radius:8px;padding:12px;">${tableRow('Total Sistem', 'Rp ' + (Number(setoran.totalSistem) || 0).toLocaleString('id-ID'))}${tableRow('Pengeluaran', 'Rp ' + (Number(setoran.pengeluaran) || 0).toLocaleString('id-ID'))}${tableRow('Setoran', 'Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID'), true)}</table><p style="margin:16px 0 0;color:#64748b;font-size:12px;">Buka aplikasi → Tab Setoran untuk menyetujui.</p>`;
+  const subjek = isSupplier ? '🍪 ' + subjectLabel : '🍪 Setoran Baru: ' + lapakNama;
+  const content = `<p style="margin:0 0 16px;color:#334155;font-size:14px;">${description}</p><table style="width:100%;border-collapse:collapse;background:#f8fafc;border-radius:8px;padding:12px;">${tableRow(isSupplier ? 'Penjualan Supplier' : 'Total Sistem', 'Rp ' + (Number(setoran.totalSistem) || 0).toLocaleString('id-ID'))}${isSupplier ? '' : tableRow('Pengeluaran', 'Rp ' + (Number(setoran.pengeluaran) || 0).toLocaleString('id-ID'))}${tableRow(isSupplier ? 'Penerimaan Kas Harian (terpisah)' : 'Setoran', 'Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID'), true)}</table><p style="margin:16px 0 0;color:#64748b;font-size:12px;">Buka aplikasi → Tab Setoran untuk memeriksa.</p>`;
   kirimEmail(to, subjek, emailWrapper('Setoran Baru Masuk', content));
   catatNotifikasi('setoran-masuk', 'admin', subjek, 'Setoran Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID'), setoran.id, 'email');
 }
 
 function notifySetoranApproved(setoran, lapakNama, userEmail, userUsername) {
-  const subjek = '✅ Setoran Disetujui: ' + lapakNama;
-  const pesan = 'Setoran Anda tanggal ' + setoran.tanggal + ' sebesar Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID') + ' telah disetujui.';
+  const isSupplier = String(setoran && setoran.jenisLaporan) === 'supplier';
+  const subjek = isSupplier ? '✅ Laporan Supplier Disetujui: ' + lapakNama : '✅ Setoran Disetujui: ' + lapakNama;
+  const pesan = isSupplier ? 'Laporan supplier Anda tanggal ' + setoran.tanggal + ' telah disetujui admin.' : 'Setoran Anda tanggal ' + setoran.tanggal + ' sebesar Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID') + ' telah disetujui.';
   if (userUsername) {
     catatNotifikasi('setoran-approved', userUsername, subjek, pesan, setoran.id || '', 'in-app');
   }
   if (userEmail) {
-    const content = `<p style="margin:0 0 16px;color:#334155;font-size:14px;">Setoran Anda dari <strong>${lapakNama}</strong> tanggal <strong>${setoran.tanggal}</strong> telah disetujui admin.</p><table style="width:100%;border-collapse:collapse;background:#ecfdf5;border-radius:8px;padding:12px;">${tableRow('Total Setoran', 'Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID'), true)}</table><p style="margin:16px 0 0;color:#64748b;font-size:12px;">Terima kasih atas kerja keras Anda! 🎉</p>`;
+    const content = `<p style="margin:0 0 16px;color:#334155;font-size:14px;">Setoran Anda dari <strong>${lapakNama}</strong> tanggal <strong>${setoran.tanggal}</strong> telah disetujui admin.</p><table style="width:100%;border-collapse:collapse;background:#ecfdf5;border-radius:8px;padding:12px;">${tableRow(isSupplier ? 'Penerimaan Kas Harian (dicatat terpisah)' : 'Total Setoran', 'Rp ' + (Number(setoran.expectedSetoran) || 0).toLocaleString('id-ID'), true)}</table><p style="margin:16px 0 0;color:#64748b;font-size:12px;">Terima kasih atas kerja keras Anda! 🎉</p>`;
     kirimEmail(userEmail, subjek, emailWrapper('Setoran Disetujui', content));
   }
 }
@@ -1855,13 +1860,15 @@ function apiGetKaryawanDashboard(token) {
   const absen = apiGetAbsensiHariIni(token, sess.lapakId, tgl);
   const distribusi = apiGetDistribusiHariIni(token, sess.lapakId, tgl);
   const locked = nowHour() >= CONFIG.TIME_LOCK_HOUR || isPeriodeLocked(tgl);
-  const sudahSubmit = getSheetData('Setoran').some(s => formatDate(s.tanggal) === tgl && String(s.lapakId) === String(sess.lapakId));
+  const setoranHariIni = getSheetData('Setoran').filter(s => formatDate(s.tanggal) === tgl && String(s.lapakId) === String(sess.lapakId));
+  const sudahSubmit = setoranHariIni.some(isDailySetoran_);
+  const supplierReports = setoranHariIni.filter(isSupplierSetoran_).map(s => ({ id:s.id, supplierId:String(s.supplierId || ''), supplierNama:s.supplierNama || '', status:normalizeSetoranStatus(s.status) }));
   const lapak = getSheetData('Lapak').find(l => l.id === sess.lapakId) || {};
   const absensiKaryawan = apiAbsensiHariIni(token);
   // v5.11 — Feature A: Titipan SELALU ditampilkan (bisa bayar kapan saja)
   const titipanData = apiGetTitipanKaryawan(token);
   return {
-    tanggal: tgl, absen, distribusi, locked, sudahSubmit,
+    tanggal: tgl, absen, distribusi, locked, sudahSubmit, supplierReports,
     cutoffHour: CONFIG.TIME_LOCK_HOUR,
     lapakNama: lapak.nama || sess.lapakId,
     katalogFull: apiGetKatalog(token),
@@ -1932,7 +1939,7 @@ function apiKaryawanInputDrop(token, items) {
     if (isPeriodeLocked(tgl)) return { success: false, message: 'Periode ini terkunci.' };
     const lapakId = sess.lapakId;
     if (!lapakId) return { success: false, message: 'Akun Anda tidak terkait dengan lapak mana pun.' };
-    const sudahSubmit = getSheetData('Setoran').some(s => formatDate(s.tanggal) === tgl && String(s.lapakId) === String(lapakId));
+    const sudahSubmit = getSheetData('Setoran').some(s => formatDate(s.tanggal) === tgl && String(s.lapakId) === String(lapakId) && isDailySetoran_(s));
     if (sudahSubmit) return { success: false, message: 'Laporan hari ini sudah dikirim.' };
     if (hasKonsinyasiRekapDraft(tgl, lapakId)) return { success: false, message: 'Stok drop tidak bisa diubah setelah tagihan titip jual disiapkan. Koreksi jumlah sisa pada form rekap.' };
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Distribusi');
@@ -2063,7 +2070,7 @@ function apiSaveRekapDraft(token, payload) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) return { success:false, message:'Sistem sibuk. Coba lagi.' };
   try {
-    if (getSheetData('Setoran').some(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId))) return {success:false,message:'Laporan hari ini sudah dikirim.'};
+    if (getSheetData('Setoran').some(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId) && isDailySetoran_(x))) return {success:false,message:'Rekap harian sudah dikirim. Draft supplier tidak dapat diubah.'};
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const dist = getSheetData('Distribusi').filter(x => formatDate(x.tanggal) === tgl && String(x.lapakId) === String(sess.lapakId));
     const distMap = {}; dist.forEach(x => distMap[String(x.katalogId)] = Number(x.qtyDrop) || 0);
@@ -2154,6 +2161,104 @@ function apiSaveRekapDraft(token, payload) {
 // ============================================================
 //  SUBMIT REKAP (dengan bayar titipan + carry-over)
 // ============================================================
+
+function apiSubmitSupplierRekap(token, payload) {
+  const sess = requireRole(token, ['karyawan']);
+  payload = payload || {};
+  const tgl = String(payload.tanggal || todayStr());
+  const supplierId = String(payload.supplierId || '').trim();
+  const items = Array.isArray(payload.items) ? payload.items : [];
+  if (tgl !== todayStr()) return {success:false,message:'Laporan supplier hanya bisa dikirim untuk hari ini.'};
+  if (!supplierId) return {success:false,message:'Supplier belum dipilih.'};
+  if (!items.length) return {success:false,message:'Tidak ada produk supplier yang dilaporkan.'};
+  if (nowHour() >= CONFIG.TIME_LOCK_HOUR || isPeriodeLocked(tgl)) return {success:false,message:'Input sudah terkunci.'};
+  const supplier = getSheetData('Suppliers').find(s => String(s.id) === supplierId);
+  if (!supplier || String(supplier.tipeTransaksi || 'BeliPutus') !== 'TitipJual') return {success:false,message:'Supplier tidak ditemukan atau bukan supplier titip jual.'};
+  const distMap = {};
+  getSheetData('Distribusi').filter(d => formatDate(d.tanggal) === tgl && String(d.lapakId) === String(sess.lapakId)).forEach(d => { distMap[String(d.katalogId)] = Number(d.qtyDrop) || 0; });
+  const katMap = {}; getSheetData('Katalog').forEach(k => { katMap[String(k.id)] = k; });
+  const hargaTingkat = {};
+  getSheetData('HargaTingkat').filter(h => String(h.aktif) !== 'false' && h.aktif !== false).forEach(h => {
+    const key=String(h.katalogId)+'_'+(h.tipePelanggan||'Umum'); if(!hargaTingkat[key])hargaTingkat[key]=[]; hargaTingkat[key].push(h);
+  });
+  const seen={}, details=[]; let totalSistem=0;
+  for (const item of items) {
+    const katalogId=String(item&&item.katalogId||'').trim(), k=katMap[katalogId];
+    if(!katalogId||seen[katalogId])return {success:false,message:'Item kosong atau duplikat ditemukan.'};
+    seen[katalogId]=true;
+    if(!k||String(k.supplierId)!==supplierId)return {success:false,message:'Item bukan milik supplier yang dipilih.'};
+    const qtyDrop=distMap[katalogId], qtySisa=Number(item.qtySisa);
+    if(qtyDrop===undefined)return {success:false,message:'Produk tidak ditemukan pada stok drop hari ini: '+(k.nama||katalogId)};
+    if(!Number.isInteger(qtySisa)||qtySisa<0||qtySisa>qtyDrop)return {success:false,message:'Jumlah sisa tidak valid untuk '+(k.nama||katalogId)+'.'};
+    const qtyLaku=qtyDrop-qtySisa, tipe=item.tipePelanggan||'Umum', key=katalogId+'_'+tipe;
+    let hargaJual=Number(k.hargaJual)||0;
+    if(hargaTingkat[key]){
+      const matches=hargaTingkat[key].filter(h=>qtyLaku>=(Number(h.minimalQty)||1)).sort((a,b)=>(Number(b.minimalQty)||1)-(Number(a.minimalQty)||1));
+      if(matches.length)hargaJual=Number(matches[0].hargaJual)||hargaJual;
+    }
+    const subtotal=qtyLaku*hargaJual; totalSistem+=subtotal;
+    details.push({katalogId,qtyDrop,qtySisa,qtyLaku,hargaJual,hargaBeli:Number(k.hargaBeli)||0,subtotal,tipePelanggan:tipe,hargaTitip:Number(k.hargaBeli)||0});
+  }
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(CONFIG.LOCK_TIMEOUT))return {success:false,message:'Sistem sibuk. Coba lagi.'};
+  try {
+    _clearSheetCache('Setoran'); _clearSheetCache('Konsinyasi'); _clearSheetCache('BayarTitipanKaryawan');
+    const allSetoran=getSheetData('Setoran');
+    if(allSetoran.some(s=>formatDate(s.tanggal)===tgl&&String(s.lapakId)===String(sess.lapakId)&&isDailySetoran_(s)))return {success:false,message:'Rekap harian sudah dikirim. Laporan supplier tidak dapat ditambahkan.'};
+    if(allSetoran.some(s=>isSupplierSetoran_(s)&&formatDate(s.tanggal)===tgl&&String(s.lapakId)===String(sess.lapakId)&&String(s.supplierId)===supplierId&&normalizeSetoranStatus(s.status)!=='rejected'))return {success:false,message:'Laporan supplier ini sudah berada di antrean Admin atau sudah disetujui.'};
+    try{ensureSetoranSchemaNonDestructive_();}catch(e){return {success:false,message:'Struktur Setoran belum dapat diperbarui dengan aman: '+e.message};}
+    const ss=SpreadsheetApp.getActiveSpreadsheet(), setoranSheet=ss.getSheetByName('Setoran'), detailSheet=ss.getSheetByName('SetoranDetail'), ks=ss.getSheetByName('Konsinyasi'), bayarSheet=ss.getSheetByName('BayarTitipanKaryawan'), stokSheet=ss.getSheetByName('KartuStok');
+    if(!hasHeaders(setoranSheet,['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status','jenisLaporan','supplierId','supplierNama'])||
+       !hasHeaders(detailSheet,['id','setoranId','katalogId','qtyDrop','qtySisa','qtyLaku','hargaJual','hargaBeli','subtotal'])||
+       !hasHeaders(ks,['id','tanggal','supplierId','lapakId','katalogId','qtyLaku','hargaTitip','utang','status','kasId','bayarAt','bayarBy','setoranId','catatan'])||
+       !hasHeaders(bayarSheet,['id','setoranId','lapakId','supplierId','totalBayar','konsinyasiIds','status'])||
+       !hasHeaders(stokSheet,['id','tanggal','katalogId','lapakId','tipe','masuk','keluar','saldo','refId','keterangan']))return {success:false,message:'Struktur sheet pendukung belum lengkap. Tidak ada transaksi yang ditulis.'};
+
+    const konsinyasiData=ks.getDataRange().getValues(), kh=konsinyasiData[0].map(x=>String(x).trim()), ki=name=>kh.indexOf(name);
+    const markerPrefix='DRAFT_REKAP|'+tgl+'|'+sess.lapakId+'|', draftByCatalog={};
+    for(let r=1;r<konsinyasiData.length;r++){
+      const note=String(konsinyasiData[r][ki('catatan')]||''); if(note.indexOf(markerPrefix)!==0)continue;
+      const catalogId=note.slice(markerPrefix.length).split('|')[0];
+      if(katMap[catalogId]&&String(katMap[catalogId].supplierId)===supplierId){
+        if(draftByCatalog[catalogId])return {success:false,message:'Draft ganda ditemukan untuk item '+catalogId+'. Minta admin memeriksa data.'};
+        draftByCatalog[catalogId]={row:r+1,qty:Number(konsinyasiData[r][ki('qtyLaku')])||0};
+      }
+    }
+    const setoranId='SS'+Utilities.getUuid().slice(0,8).toUpperCase()+Date.now(), rejectedIds=getRejectedSetoranIdMap_(sess.lapakId);
+    const payments=getSheetData('BayarTitipanKaryawan').filter(b=>String(b.lapakId)===String(sess.lapakId)&&String(b.supplierId)===supplierId&&String(b.status||'Active')==='Active'&&(!b.setoranId||b.setoranId===''||rejectedIds[String(b.setoranId)]));
+    const journal=beginWriteJournal(['Setoran','SetoranDetail','Konsinyasi','BayarTitipanKaryawan','KartuStok']);
+    try{
+      appendObjectsByHeaders(setoranSheet,[{id:setoranId,tanggal:tgl,lapakId:sess.lapakId,userId:sess.id,totalTunai:0,totalQris:0,totalTransfer:0,totalSistem,pengeluaran:0,expectedSetoran:0,uangDisetor:0,selisih:0,status:'pending',jenisLaporan:'supplier',supplierId,supplierNama:supplier.nama||supplierId,approvedAt:'',approvedBy:'',catatan:'Laporan supplier: '+(supplier.nama||supplierId),editHistory:'',locked:false,lapak:sess.lapakId,totalCash:0}]);
+      const detailRows=details.map(d=>({id:'D'+Utilities.getUuid().slice(0,8).toUpperCase(),setoranId,katalogId:d.katalogId,qtyDrop:d.qtyDrop,qtySisa:d.qtySisa,qtyLaku:d.qtyLaku,sisa:d.qtySisa,terjual:d.qtyLaku,hargaJual:d.hargaJual,hargaBeli:d.hargaBeli,subtotal:d.subtotal,tipePelanggan:d.tipePelanggan}));
+      if(detailRows.length)appendObjectsByHeaders(detailSheet,detailRows);
+      const newInvoices=[];
+      details.forEach(d=>{
+        if(d.qtyLaku<=0)return;
+        const existing=draftByCatalog[d.katalogId];
+        if(existing){
+          if(existing.qty!==d.qtyLaku)throw new Error('Jumlah terjual untuk '+(katMap[d.katalogId].nama||d.katalogId)+' berbeda dari draft tagihan. Periksa ulang sisa dan pembayaran.');
+          if(ki('setoranId')>=0)journalSetValue(journal,ks,existing.row,ki('setoranId')+1,setoranId);
+        }else{
+          newInvoices.push({id:'KN'+Utilities.getUuid().slice(0,8).toUpperCase(),tanggal:new Date(tgl),supplierId,lapakId:sess.lapakId,katalogId:d.katalogId,qtyLaku:d.qtyLaku,hargaTitip:d.hargaTitip,utang:d.qtyLaku*d.hargaTitip,status:'Pending',kasId:'',bayarAt:'',bayarBy:'',setoranId,catatan:''});
+        }
+      });
+      if(newInvoices.length)appendObjectsByHeaders(ks,newInvoices);
+      if(payments.length){
+        const paymentData=bayarSheet.getDataRange().getValues(), ph=paymentData[0].map(x=>String(x).trim()), piId=ph.indexOf('id'), piSetoran=ph.indexOf('setoranId');
+        payments.forEach(p=>{for(let r=1;r<paymentData.length;r++)if(String(paymentData[r][piId])===String(p.id)){if(piSetoran>=0)journalSetValue(journal,bayarSheet,r+1,piSetoran+1,setoranId);break;}});
+      }
+      details.forEach(d=>{if(d.qtyLaku>0)catatKartuStok(d.katalogId,sess.lapakId,'Terjual',0,d.qtyLaku,setoranId,'Laku · '+(supplier.nama||supplierId));});
+    }catch(e){
+      try{rollbackWriteJournal(journal);}catch(re){return {success:false,message:'Laporan gagal dan pemulihan otomatis perlu pemeriksaan admin: '+e.message+' | '+re.message};}
+      _clearSheetCache(); return {success:false,message:'Laporan supplier tidak tersimpan. Perubahan dibatalkan: '+e.message};
+    }
+    _clearSheetCache();
+    const lapak=getSheetData('Lapak').find(l=>String(l.id)===String(sess.lapakId))||{};
+    try{notifySetoranMasuk({id:setoranId,jenisLaporan:'supplier',supplierNama:supplier.nama||supplierId,totalSistem,pengeluaran:0,expectedSetoran:0},lapak.nama||sess.lapakId);}catch(e){console.error('Notifikasi laporan supplier gagal, data tetap tersimpan:',e.message);}
+    return {success:true,id:setoranId,totalSistem,message:'Laporan '+(supplier.nama||supplierId)+' berhasil dikirim ke antrean Admin.'};
+  }finally{lock.releaseLock();}
+}
+
 function getRejectedSetoranIdMap_(lapakId) {
   const rejectedIds = {};
   getSheetData('Setoran').forEach(s => {
@@ -2175,7 +2280,8 @@ function apiSubmitRekap(token, payload) {
   const totalTunai = toPosNum(payload.totalTunai);
   const totalQris = toPosNum(payload.totalQris);
   const totalTransfer = toPosNum(payload.totalTransfer);
-  if (!items.length) return { success: false, message: 'Tidak ada item yang dilaporkan.' };
+  const hasSupplierReports = getSupplierSetoranAktif_(tgl, sess.lapakId).length > 0;
+  if (!items.length && !hasSupplierReports) return { success: false, message: 'Tidak ada item yang dilaporkan.' };
   const seenCatalogIds = {};
   for (const it of items) {
     const catalogId = String(it && it.katalogId || '').trim();
@@ -2243,18 +2349,25 @@ function apiSubmitRekap(token, payload) {
     _clearSheetCache('Setoran');
     rejectedSetoranIds = getRejectedSetoranIdMap_(sess.lapakId);
     bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) && String(b.status || 'Active') === 'Active');
-    const totalTitipanTunai = bayarTitipanHariIni.filter(b => String(b.metode || 'Tunai') === 'Tunai').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
-    const totalTitipanQris = bayarTitipanHariIni.filter(b => String(b.metode || '') === 'QRIS').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
-    const totalTitipanTransfer = bayarTitipanHariIni.filter(b => String(b.metode || '') === 'Transfer').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
+    const linkedSupplierIds = {}; supplierRowsAktif.forEach(x => { linkedSupplierIds[String(x.id)] = true; });
+    const allRelevantPayments = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active' && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)] || linkedSupplierIds[String(b.setoranId)]));
+    const totalTitipanTunai = allRelevantPayments.filter(b => String(b.metode || 'Tunai') === 'Tunai').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
+    const totalTitipanQris = allRelevantPayments.filter(b => String(b.metode || '') === 'QRIS').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
+    const totalTitipanTransfer = allRelevantPayments.filter(b => String(b.metode || '') === 'Transfer').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
     totalTitipanDibayar = totalTitipanTunai + totalTitipanQris + totalTitipanTransfer;
+    const totalPenjualanUntukSelisih = totalSistem + supplierRowsAktif.reduce((sum,x) => sum + (Number(x.totalSistem) || 0), 0);
     // Uang tunai/QRIS/transfer adalah angka aktual yang dihitung karyawan.
     // Pengeluaran ditambahkan kembali dalam rekonsiliasi, bukan mengurangi input tunai.
     const uangDisetor = totalTunai;
     const qrisBersih = totalQris;
     const transferBersih = totalTransfer;
     const expectedSetoran = uangDisetor + qrisBersih + transferBersih;
-    const selisih = totalSistem - totalTitipanDibayar - (totalTunai + totalQris + totalTransfer + totalPengeluaran);
-    if (getSheetData('Setoran').some(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId))) return {success:false,message:'Laporan hari ini sudah dikirim.'};
+    const selisih = totalPenjualanUntukSelisih - totalTitipanDibayar - (totalTunai + totalQris + totalTransfer + totalPengeluaran);
+    const setoranHariIni = getSheetData('Setoran').filter(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId));
+    if (setoranHariIni.some(isDailySetoran_)) return {success:false,message:'Rekap harian sudah dikirim.'};
+    const supplierRowsAktif = setoranHariIni.filter(x => isSupplierSetoran_(x) && normalizeSetoranStatus(x.status) !== 'rejected');
+    const supplierIdSudahDikirim = {}; supplierRowsAktif.forEach(x => { supplierIdSudahDikirim[String(x.supplierId)] = true; });
+    for (const it of items) { const k = katMap[String(it.katalogId)]; if (k && supplierIdSudahDikirim[String(k.supplierId)]) return {success:false,message:'Produk supplier yang sudah dikirim terpisah tidak boleh masuk lagi ke rekap harian.'}; }
 
     // Pastikan draft supplier cocok dengan laporan final. Utang draft adalah
     // SALDO SETELAH pembayaran sebagian, bukan nilai tagihan awal.
@@ -2346,7 +2459,7 @@ function apiSubmitRekap(token, payload) {
     appendObjectsByHeaders(setoranSheet, [{
       id:setoranId, tanggal:tgl, lapakId:sess.lapakId, userId:sess.id,
       totalTunai, totalQris, totalTransfer, totalSistem, pengeluaran:totalPengeluaran,
-      expectedSetoran, uangDisetor, selisih, status:'pending',
+      expectedSetoran, uangDisetor, selisih, status:'pending', jenisLaporan:'harian', supplierId:'', supplierNama:'',
       approvedAt:'', approvedBy:'', catatan:String(payload.catatan || ''),
       editHistory:'', locked:false, lapak:sess.lapakId, totalCash:totalTunai
     }]);
@@ -2830,13 +2943,17 @@ function normalizeSetoranStatus(value) {
   const status = String(value == null ? '' : value).trim().toLocaleLowerCase('id-ID');
   if (status === 'approved' || status === 'approve' || status === 'disetujui' || status === 'acc') return 'approved';
   if (status === 'rejected' || status === 'reject' || status === 'ditolak') return 'rejected';
-  // Status kosong/variasi lama yang belum final tetap masuk antrean pemeriksaan.
   return 'pending';
+}
+function isSupplierSetoran_(row) { return String((row || {}).jenisLaporan || '').toLowerCase() === 'supplier'; }
+function isDailySetoran_(row) { return !isSupplierSetoran_(row); }
+function getSupplierSetoranAktif_(tanggal, lapakId) {
+  return getSheetData('Setoran').filter(s => isSupplierSetoran_(s) && formatDate(s.tanggal) === String(tanggal) && String(s.lapakId) === String(lapakId) && normalizeSetoranStatus(s.status) !== 'rejected');
 }
 function mapSetoran(s, totalsBySetoran) {
   const totalTitipanPerMetode = (totalsBySetoran || {})[String(s.id)] || { Tunai:0, QRIS:0, Transfer:0 };
   const totalTitipan = totalTitipanPerMetode.Tunai + totalTitipanPerMetode.QRIS + totalTitipanPerMetode.Transfer;
-  return { id:s.id, tanggal: formatDate(s.tanggal), lapakId:s.lapakId, totalTunai: Number(s.totalTunai) || 0, totalQris: Number(s.totalQris) || 0, totalTransfer: Number(s.totalTransfer) || 0, totalSistem: Number(s.totalSistem) || 0, pengeluaran: Number(s.pengeluaran) || 0, totalTitipan, totalTitipanTunai:totalTitipanPerMetode.Tunai, totalTitipanQris:totalTitipanPerMetode.QRIS, totalTitipanTransfer:totalTitipanPerMetode.Transfer, expectedSetoran: Number(s.expectedSetoran) || 0, uangDisetor: Number(s.uangDisetor) || 0, selisih: Number(s.selisih) || 0, status: normalizeSetoranStatus(s.status), catatan: s.catatan || '', locked: String(s.locked) === 'true' || s.locked === true, editHistory: s.editHistory || '' };
+  return { id:s.id, tanggal: formatDate(s.tanggal), lapakId:s.lapakId, jenisLaporan:isSupplierSetoran_(s) ? 'supplier' : 'harian', supplierId:s.supplierId || '', supplierNama:s.supplierNama || '', totalTunai: Number(s.totalTunai) || 0, totalQris: Number(s.totalQris) || 0, totalTransfer: Number(s.totalTransfer) || 0, totalSistem: Number(s.totalSistem) || 0, pengeluaran: Number(s.pengeluaran) || 0, totalTitipan, totalTitipanTunai:totalTitipanPerMetode.Tunai, totalTitipanQris:totalTitipanPerMetode.QRIS, totalTitipanTransfer:totalTitipanPerMetode.Transfer, expectedSetoran: Number(s.expectedSetoran) || 0, uangDisetor: Number(s.uangDisetor) || 0, selisih: Number(s.selisih) || 0, status: normalizeSetoranStatus(s.status), catatan: s.catatan || '', locked: String(s.locked) === 'true' || s.locked === true, editHistory: s.editHistory || '' };
 }
 function apiGetAdminDashboard(token) {
   requireRole(token, ['admin']);
@@ -2947,7 +3064,7 @@ function apiApproveSetoran(token, idSetoran) {
     const iId = h.indexOf('id'), iStatus = h.indexOf('status');
     const iTotalSistem = h.indexOf('totalSistem');
     const iTunai = h.indexOf('totalTunai'), iQris = h.indexOf('totalQris'), iTransfer = h.indexOf('totalTransfer'), iPengeluaran = h.indexOf('pengeluaran');
-    const iLapak = h.indexOf('lapakId'), iAt = h.indexOf('approvedAt'), iBy = h.indexOf('approvedBy');
+    const iLapak = h.indexOf('lapakId'), iAt = h.indexOf('approvedAt'), iBy = h.indexOf('approvedBy'), iJenis = h.indexOf('jenisLaporan');
     if (!hasHeaders(kasSheet, ['id','tanggal','keterangan','tipe','nominal','saldo'])) {
       return { success:false, message:'Struktur Kas belum lengkap. Setoran tidak disetujui dan tidak ada perubahan.' };
     }
@@ -2975,7 +3092,8 @@ function apiApproveSetoran(token, idSetoran) {
     // Buku Kas mencatat uang yang benar-benar diterima pusat dari lapak.
     // Pembayaran supplier dan pengeluaran sudah terjadi sebelum angka tunai/QRIS/transfer dilaporkan;
     // jangan hitung ulang dari total penjualan karena selisih setoran harus tetap terlihat.
-    const penerimaanAktual = totalTunai + qris + transfer;
+    const isSupplierReport = iJenis >= 0 && String(data[rowIdx - 1][iJenis]) === 'supplier';
+    const penerimaanAktual = isSupplierReport ? 0 : totalTunai + qris + transfer;
     const newRows = [];
     if (penerimaanAktual > 0) {
       saldo += penerimaanAktual;
@@ -3009,7 +3127,7 @@ function apiApproveSetoran(token, idSetoran) {
     const user = getSheetData('Users').find(u => String(u.id) === String(userId));
     if (user && (user.email || user.username)) {
       const lapak = getSheetData('Lapak').find(l => String(l.id) === String(lapakId)) || {};
-      try { notifySetoranApproved({ id: idSetoran, tanggal, expectedSetoran: penerimaanAktual }, lapak.nama || lapakId, user.email || '', user.username || ''); } catch (notifyError) { console.error('Notifikasi persetujuan gagal, transaksi tetap disetujui:', notifyError.message); }
+      try { notifySetoranApproved({ id: idSetoran, tanggal, expectedSetoran: penerimaanAktual, jenisLaporan:isSupplierReport ? 'supplier' : 'harian' }, lapak.nama || lapakId, user.email || '', user.username || ''); } catch (notifyError) { console.error('Notifikasi persetujuan gagal, transaksi tetap disetujui:', notifyError.message); }
     }
     return { success: true, message: 'Setoran disetujui.' };
   } finally { lock.releaseLock(); }
