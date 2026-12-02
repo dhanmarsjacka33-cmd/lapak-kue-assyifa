@@ -26,7 +26,7 @@ function _clearSheetCache(name) { if (name) { delete __sheetCache[name]; return;
 // ============================================================
 //  ENTRY
 // ============================================================
-function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.13', backendVersion: '5.13', setoranSchemaVersion: 2 }); }
+function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.14', backendVersion: '5.14', setoranSchemaVersion: 3 }); }
 
 function doPost(e) {
   try {
