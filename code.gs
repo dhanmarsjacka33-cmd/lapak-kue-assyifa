@@ -346,7 +346,6 @@ function resetDataTransaksiProduksi() {
     'Notifikasi',
     'AbsensiKaryawan',
     'BonusAntar',
-    'HariEfektif',
     'RekapPayroll',
     'Konsinyasi',
     'BayarTitipanKaryawan',
