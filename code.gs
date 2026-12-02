@@ -1,7 +1,6 @@
 /**
- * Kue As-Syifa POS v5.12 — Backend
- * v5.12: Rekonsiliasi pembayaran sebagian, draft supplier, dan Kas Utama diselaraskan
- *        dengan rumus setoran harian.
+ * Kue As-Syifa POS v5.13 — Backend
+ * v5.13: Migrasi Setoran dan SetoranDetail non-destruktif sebelum submit maupun saat admin membuka antrean.
  */
 
 const CONFIG = {
@@ -27,7 +26,7 @@ function _clearSheetCache(name) { if (name) { delete __sheetCache[name]; return;
 // ============================================================
 //  ENTRY
 // ============================================================
-function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.11' }); }
+function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.13', backendVersion: '5.13', setoranSchemaVersion: 2 }); }
 
 function doPost(e) {
   try {
@@ -590,6 +589,29 @@ function ensureHeadersNonDestructive(sheet, required) {
     sheet.getRange(1, lastColumn + 1, 1, missing.length).setValues([missing]);
   }
   return missing;
+}
+
+// Kontrak skema transaksi Setoran versi 2.
+// Aman dipanggil berulang: hanya menambahkan header yang belum ada di sisi kanan.
+function ensureSetoranSchemaNonDestructive_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const requiredBySheet = {
+    Setoran: ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status'],
+    SetoranDetail: ['id','setoranId','katalogId','qtyDrop','qtySisa','qtyLaku','hargaJual','hargaBeli','subtotal','tipePelanggan']
+  };
+  const result = {};
+  Object.keys(requiredBySheet).forEach(name => {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) throw new Error('Sheet ' + name + ' tidak ditemukan. Migrasi dibatalkan agar data historis aman.');
+    const added = ensureHeadersNonDestructive(sheet, requiredBySheet[name]);
+    if (!hasHeaders(sheet, requiredBySheet[name])) {
+      throw new Error('Header wajib pada sheet ' + name + ' belum lengkap setelah migrasi.');
+    }
+    result[name] = added;
+    _clearSheetCache(name);
+    if (added.length) console.log('Migrasi header ' + name + ' non-destruktif:', added.join(', '));
+  });
+  return result;
 }
 
 function hasHeaders(sheet, required) {
@@ -2296,8 +2318,7 @@ function apiSubmitRekap(token, payload) {
     const pengSheet = ss.getSheetByName('PengeluaranLapak');
     const requiredSetoran = ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status'];
     try {
-      const addedHeaders = ensureHeadersNonDestructive(setoranSheet, requiredSetoran);
-      if (addedHeaders.length) console.log('Migrasi header Setoran non-destruktif:', addedHeaders.join(', '));
+      ensureSetoranSchemaNonDestructive_();
     } catch (migrationError) {
       return { success:false, message:'Struktur Setoran belum dapat diperbarui dengan aman: ' + migrationError.message + ' Tidak ada transaksi yang ditulis.' };
     }
@@ -2838,6 +2859,15 @@ function apiGetAdminDashboard(token) {
 }
 function apiGetSetoranList(token, filter) {
   requireRole(token, ['admin']);
+  // Migrasikan header saat admin membuka antrean, sebelum data dibaca.
+  // Submit karyawan tetap memiliki migrasi yang sama sebagai pengaman kedua.
+  const schemaLock = LockService.getScriptLock();
+  if (!schemaLock.tryLock(CONFIG.LOCK_TIMEOUT)) throw new Error('Sistem sedang sibuk. Migrasi Setoran belum dijalankan; coba buka kembali menu Setoran.');
+  try {
+    ensureSetoranSchemaNonDestructive_();
+  } finally {
+    schemaLock.releaseLock();
+  }
   filter = filter || {};
   const titipanTotals = buildTitipanTotalsBySetoran();
   let list = getSheetData('Setoran').map(s => mapSetoran(s, titipanTotals));
