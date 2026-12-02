@@ -318,6 +318,82 @@ function seedIfEmpty(name, rows) {
   if (s && s.getLastRow() <= 1) s.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
 }
 
+/**
+ * RESET DATA TRANSAKSI PRODUKSI
+ * Jalankan manual dari Apps Script yang terikat ke Spreadsheet PRODUKSI.
+ * Hanya menghapus isi baris transaksi (mulai baris 2), bukan sheet/header/format.
+ * Data master dan pengaturan sengaja tidak masuk daftar.
+ */
+function resetDataTransaksiProduksi() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetsToClear = [
+    'Distribusi',
+    'Absensi',
+    'Setoran',
+    'SetoranDetail',
+    'PengeluaranLapak',
+    'Belanja',
+    'Kas',
+    'Kasbon',
+    'Gaji',
+    'Pesanan',
+    'Sessions',
+    'KartuStok',
+    'StokAudit',
+    'Retur',
+    'TutupBuku',
+    'Notifikasi',
+    'AbsensiKaryawan',
+    'BonusAntar',
+    'HariEfektif',
+    'RekapPayroll',
+    'Konsinyasi',
+    'BayarTitipanKaryawan',
+    'PembayaranSupplierAdmin',
+    'PesananPelanggan',
+    'PesananPelangganItem',
+    'Log',
+    'EmailLog'
+  ];
+
+  const answer = ui.alert(
+    'KONFIRMASI RESET DATA PRODUKSI',
+    'Spreadsheet aktif: ' + ss.getName() + '\\n\\n' +
+      'Semua baris transaksi pada ' + sheetsToClear.length + ' sheet akan DIHAPUS PERMANEN.\\n' +
+      'Akun, supplier, lapak, katalog, jadwal, harga, template box, dan pengaturan payroll tetap dipertahankan.\\n\\n' +
+      'Pastikan ini benar-benar Spreadsheet PRODUKSI dan cadangan offline sudah tersedia. Lanjutkan?',
+    ui.ButtonSet.YES_NO
+  );
+  if (answer !== ui.Button.YES) return 'Reset dibatalkan. Tidak ada data yang dihapus.';
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) throw new Error('Sistem sedang sibuk. Reset dibatalkan; coba lagi nanti.');
+  try {
+    const result = [];
+    sheetsToClear.forEach(name => {
+      const sheet = ss.getSheetByName(name);
+      if (!sheet) {
+        result.push(name + ': tidak ditemukan, dilewati');
+        return;
+      }
+      const lastRow = sheet.getLastRow();
+      const lastCol = sheet.getLastColumn();
+      const count = Math.max(0, lastRow - 1);
+      if (count > 0 && lastCol > 0) {
+        sheet.getRange(2, 1, count, lastCol).clearContent();
+      }
+      result.push(name + ': ' + count + ' baris dikosongkan');
+    });
+    _clearSheetCache();
+    invalidateMasterCache();
+    return 'RESET SELESAI pada spreadsheet: ' + ss.getName() + '\\n' + result.join('\\n') +
+      '\\n\\nHeader dan format sheet dipertahankan. Data master dan pengaturan tidak diubah.';
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function resetUsersSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName('Users');
