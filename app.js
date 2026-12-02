@@ -2761,11 +2761,13 @@ async function showSetoranDetail(id) {
   try {
     const d = await api('getSetoranDetail', { token: S.token, id });
     hideLoader();
+    const supplierReport = d.jenisLaporan === 'supplier';
     let itemsHtml = (d.items || []).length ? d.items.map(it => '<div class="row-between" style="padding:8px 0;border-bottom:1px solid #f8fafc;font-size:13px"><div style="min-width:0;flex:1"><strong>' + esc(it.nama) + '</strong><span class="text-xs text-gray">Drop ' + it.qtyDrop + ' · Sisa ' + it.qtySisa + ' · Laku ' + it.qtyLaku + '</span></div><strong class="text-green">' + fmtRp(it.subtotal) + '</strong></div>').join('') : '<p class="text-xs text-gray">Tidak ada item.</p>';
     let pengHtml = (d.pengeluaran || []).length ? d.pengeluaran.map(p => '<div class="row-between" style="padding:6px 0;font-size:13px"><span>' + esc(p.keterangan) + '</span><span class="text-red">- ' + fmtRp(p.nominal) + '</span></div>').join('') : '<p class="text-xs text-gray">Tidak ada pengeluaran.</p>';
     const susulan = d.pembelianSusulan || [];
     const susulanHtml = susulan.length ? susulan.map(p => '<div class="row-between" style="padding:7px 0;border-bottom:1px solid #f8fafc;font-size:13px"><div><strong>' + esc(p.nama) + '</strong><div class="text-xs text-gray">' + esc(p.supplierNama) + ' · ' + p.qty + ' × ' + fmtRp(p.hargaSatuan) + ' · ' + esc(p.status) + '</div></div><strong>' + fmtRp(p.total) + '</strong></div>').join('') : '<p class="text-xs text-gray">Belum ada pembelian susulan.</p>';
-    modal({ title: 'Detail Setoran', body: '<strong class="text-sm">Item Terjual</strong><div class="mb-3 mt-2">' + itemsHtml + '</div><strong class="text-sm">Pengeluaran</strong><div class="mt-2 mb-3">' + pengHtml + '</div><strong class="text-sm">Pembelian Susulan / Utang Supplier</strong><div class="mt-2">' + susulanHtml + '</div>', actions: [{ label: 'Tutup', onClick: c => c() }] });
+    const supplierNote = supplierReport ? '<div class="alert alert-info mb-3">Laporan supplier <strong>' + esc(d.supplierNama || '') + '</strong>. Laporan ini hanya memuat penjualan supplier tersebut. Penerimaan tunai, QRIS, transfer, dan pengeluaran dicatat terpisah pada rekap harian.</div>' : '';
+    modal({ title: supplierReport ? 'Detail Laporan Supplier' : 'Detail Setoran', body: supplierNote + '<strong class="text-sm">Item Terjual</strong><div class="mb-3 mt-2">' + itemsHtml + '</div><strong class="text-sm">Pengeluaran</strong><div class="mt-2 mb-3">' + pengHtml + '</div><strong class="text-sm">Pembelian Susulan / Utang Supplier</strong><div class="mt-2">' + susulanHtml + '</div>', actions: [{ label: 'Tutup', onClick: c => c() }] });
   } catch (e) { hideLoader(); toast(e.message, 'error'); }
 }
 async function formEditSetoran(id) {
