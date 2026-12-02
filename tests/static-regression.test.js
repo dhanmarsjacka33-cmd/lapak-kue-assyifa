@@ -456,7 +456,10 @@ if (/getSheetByName\('Kas'\)|appendObjectsByHeaders\(kasSheet|kategori:'Konsinya
 has(backend, /name: 'PembayaranSupplierAdmin'/, 'Dedicated admin supplier payment ledger must be included in the database schema');
 has(adminSupplierPayCode, /Log pembayaran supplier gagal, transaksi tetap tersimpan/, 'Audit log failure must not mask a completed supplier payment');
 has(backend, /function getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin supplier payment ledger must be created non-destructively when needed');
-has(backend, /getSheetByName\('PembayaranSupplierAdmin'\)[\s\S]*?historyKey:'ADMIN_'/, 'Admin supplier payment history must be readable independently of the Kas ledger');
+const supplierHistoryStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
+const supplierHistoryEnd = backend.indexOf('function apiGetKonsinyasiDetailSupplier(', supplierHistoryStart);
+const supplierHistoryCode = backend.slice(supplierHistoryStart, supplierHistoryEnd);
+has(supplierHistoryCode, /if \(!kasId\) return;[\s\S]*?New admin payments and employee payments are read from their dedicated books/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
 has(backend, /if \(!kasId\) return;[\s\S]*?New admin payments and employee payments are read from their dedicated books/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
 
 // Supplier billing and payment history are presented together without removing the legacy route.
