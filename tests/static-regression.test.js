@@ -118,7 +118,7 @@ console.log('PASS: syntax and static regression checks');
 
 // Accounting regression guards: supplier payment methods are metadata only.
  // Supplier payments must not be deducted again from employee handover or QRIS/transfer receipts.
-has(backend, /const totalTitipanTunai = bayarTitipanHariIni\.filter\(b => String\(b\.metode \|\| 'Tunai'\) === 'Tunai'\)\.reduce/, 'Submit must total cash supplier payments linked to the settlement');
+has(backend, /const totalTitipanTunai = allRelevantPayments\.filter\(b => String\(b\.metode \|\| 'Tunai'\) === 'Tunai'\)\.reduce/, 'Daily submit must include supplier payments linked to individual supplier reports exactly once');
 has(backend, /const uangDisetor = totalTunai;/, 'Setoran must preserve the actual cash amount entered by the employee');
 has(backend, /!\['Tunai','QRIS','Transfer'\]\.includes\(metode\)/, 'Supplier payments must support Tunai, QRIS and Transfer');
 has(backend, /if \(iTotalSistem < 0 \|\| iPengeluaran < 0\)/, 'Approval must require system sales and operating expense fields');
