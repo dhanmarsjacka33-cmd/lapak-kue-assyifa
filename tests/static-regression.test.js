@@ -234,11 +234,11 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=9\.3/, 'Main app must request the new frontend asset version');
-has(testingHtml, /app\.js\?v=9\.2/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=9\.2" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v32/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=9\.3/, 'Service worker static asset list must preload the new frontend version');
+has(indexHtml, /app\.js\?v=9\.4/, 'Main app must request the new frontend asset version');
+has(testingHtml, /app\.js\?v=9\.4/, 'Testing page must request the new frontend asset version');
+has(testingHtml, /<script src="app\.js\?v=9\.4" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
+has(serviceWorker, /kueassyifa-v33/, 'Service worker cache must be invalidated for the new release');
+has(serviceWorker, /app\.js\?v=9\.4/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -249,7 +249,7 @@ has(backend, /if\(row\.setoranId\) return \{success:false,message:'Laporan lapak
 if (/Masih ada tagihan titip jual yang belum dibayar/.test(backend)) throw new Error('Unpaid supplier invoices must not block daily settlement submission');
 has(backend, /expectedRemainingUtang > 0 \? String\(draft\.status\) === 'Pending' : String\(draft\.status\) === 'Bayar'/, 'Submitted supplier report must retain pending status until its reconciled balance reaches zero');
 has(backend, /totalTitipanDibayar = totalTitipanTunai \+ totalTitipanQris \+ totalTitipanTransfer/, 'Supplier payments must be included in setoran reconciliation');
-has(backend, /totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Setoran variance must include supplier payments and operating expenses');
+has(backend, /totalPenjualanUntukSelisih - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Setoran variance must include supplier payments and operating expenses');
 has(backend, /const expectedRemainingUtang = Math\.max\(0, expectedUtang - \(paidAmountByDraftId\[String\(draft\.id\)\] \|\| 0\)\)/, 'Final settlement must validate supplier draft against remaining debt after partial payments');
 has(backend, /const paidAmountByDraftId = \{\}/, 'Final settlement must reconcile supplier payment allocations by invoice before validating drafts');
 has(backend, /if\(old && paidIds\[old\.id\]\) \{[\s\S]*?Jangan mengembalikan utang ke nilai awal/, 'Re-saving a partially paid draft must preserve its remaining balance');
@@ -259,7 +259,7 @@ has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !S
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
 has(frontend, /Laporan Sisa per Supplier/, 'Daily recap must provide the optional per-supplier preparation section');
-has(frontend, /Siapkan laporan supplier satu per satu/, 'Supplier preparation guidance must explain that suppliers can be handled independently');
+has(frontend, /Kirim laporan satu supplier setiap kali/, 'Supplier preparation guidance must explain that suppliers can be handled independently');
 has(frontend, /const pengeluaranTotal = \$\$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must collect all expense rows before confirmation');
 assert.doesNotMatch(frontend, /const pengeluaranTotal = \$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must not call reduce on a single DOM element');
 has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/, 'All recap items must be retained and sorted with supplier consignment cakes first');
@@ -300,10 +300,10 @@ has(backend, /Rincian penjualan, stok, dan tagihan supplier tetap memakai data s
 has(frontend, /reopen-rejected-setoran/, 'Rejected setoran history must offer a safe re-review action');
 has(frontend, /async function reopenRejectedSetoran\(id\)/, 'Admin must confirm before reopening a rejected setoran');
 has(frontend, /Koreksi angka/, 'Rejected setoran history must allow correction of settlement figures');
-has(indexHtml, /app\.js\?v=9\.3/, 'Main app must request the rejected-setoran correction UI version');
-has(testingHtml, /app\.js\?v=9\.2/, 'Testing page must request the rejected-setoran correction UI version');
-has(serviceWorker, /kueassyifa-v32/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
-has(serviceWorker, /app\.js\?v=9\.3/, 'Service worker must preload the rejected-setoran correction UI version');
+has(indexHtml, /app\.js\?v=9\.4/, 'Main app must request the rejected-setoran correction UI version');
+has(testingHtml, /app\.js\?v=9\.4/, 'Testing page must request the rejected-setoran correction UI version');
+has(serviceWorker, /kueassyifa-v33/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
+has(serviceWorker, /app\.js\?v=9\.4/, 'Service worker must preload the rejected-setoran correction UI version');
 
 // Admin setoran inbox: always fetch fresh and never hide pending rows behind history filters.
 has(frontend, /'setoran': \(\) => api\('getSetoranList', \{ token: S\.token, filter: \{\} \}\)/, 'Admin setoran inbox must bypass cache and fetch all statuses on tab open');
@@ -311,10 +311,10 @@ has(frontend, /const pending = list\.filter\(s => s\.status === 'pending'\);[\s\
 has(frontend, /async function refreshSetoran\(\)/, 'Admin must have a manual fresh reload for the setoran inbox');
 has(frontend, /Filter hanya diterapkan pada riwayat/, 'Date, outlet and status filters must not hide pending inbox items');
 has(frontend, /refresh-setoran/, 'Setoran UI must expose a refresh control');
-has(indexHtml, /app\.js\?v=9\.3/, 'Main app must request fresh setoran inbox version');
-has(testingHtml, /app\.js\?v=9\.2/, 'Testing app must request fresh setoran inbox version');
-has(serviceWorker, /kueassyifa-v32/, 'Service worker cache must be invalidated for fresh setoran inbox');
-has(serviceWorker, /app\.js\?v=9\.3/, 'Service worker must preload fresh setoran inbox version');
+has(indexHtml, /app\.js\?v=9\.4/, 'Main app must request fresh setoran inbox version');
+has(testingHtml, /app\.js\?v=9\.4/, 'Testing app must request fresh setoran inbox version');
+has(serviceWorker, /kueassyifa-v33/, 'Service worker cache must be invalidated for fresh setoran inbox');
+has(serviceWorker, /app\.js\?v=9\.4/, 'Service worker must preload fresh setoran inbox version');
 
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
@@ -408,7 +408,7 @@ has(frontend, /Profit Kotor/, 'Report UI must explicitly label gross profit');
 has(backend, /const penerimaanAktual = totalTunai \+ qris \+ transfer/, 'Cash approval must use actual cash, QRIS, and transfer received');
 has(backend, /nominal:penerimaanAktual/, 'Cash ledger inflow must equal the actual reported receipts');
 has(backend, /expectedSetoran:\s*penerimaanAktual/, 'Approval notification must show the actual settlement receipt');
-has(backend, /selisih = totalSistem - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Settlement variance must remain visible against sales, supplier payments, receipts, and expenses');
+has(backend, /selisih = totalPenjualanUntukSelisih - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Settlement variance must remain visible against sales, supplier payments, receipts, and expenses');
 assert.doesNotMatch(backend.slice(backend.indexOf('function apiApproveSetoran'), backend.indexOf('function apiRejectSetoran')), /totalPenjualan - totalPembayaranSupplier - pengeluaranOperasional/, 'Cash approval must not reconstruct receipts from sales and deductions');
 
 
@@ -456,13 +456,29 @@ has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSc
   'Opening the admin setoran queue must migrate the schema before reading records');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
-has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.13', backendVersion: '5\.13', setoranSchemaVersion: 2 \}\); \}/,
+has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.14', backendVersion: '5\.14', setoranSchemaVersion: 3 \}\); \}/,
   'Backend GET health response must expose the deployed Setoran schema version');
 
 
-// Restore the per-supplier report preparation controls and API call.
+// Separate per-supplier Setoran submissions and admin review queue.
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Daily recap must show a separate preparation action for each supplier');
-has(frontend, /data-act="prepare-rekap-supplier" data-id="[^"]+">Kirim Laporan /, 'Each Titip Jual supplier must have its original send-report action');
-has(frontend, /function prepareRekapDraft\(supplierId\)[\s\S]*?api\('saveRekapDraft'/, 'Supplier preparation must send only that supplier items to the draft endpoint');
+has(frontend, /data-act="prepare-rekap-supplier"/, 'Each Titip Jual supplier must have an individual send-report action');
+has(frontend, /const label = report && report.status === 'rejected' \? 'Kirim Ulang Laporan ' : 'Kirim Laporan '/, 'Rejected supplier reports must be resubmittable while pending/approved reports are locked');
+has(frontend, /function prepareRekapDraft\(supplierId\)[\s\S]*?api\('saveRekapDraft'[\s\S]*?api\('submitSupplierRekap'/, 'Supplier send must prepare that supplier invoice and then create a separate Setoran row');
 has(frontend, /if \(a === 'prepare-rekap-supplier'\) return prepareRekapDraft\(id\)/, 'Supplier action must pass the selected supplier ID');
 has(backend, /saveRekapDraft: p => apiSaveRekapDraft\(p\.token, p\.payload\)/, 'Supplier draft endpoint must remain connected');
+
+has(backend, /submitSupplierRekap: p => apiSubmitSupplierRekap\(p\.token, p\.payload\)/, 'A supplier-specific submit route must be exposed to employee clients');
+has(backend, /function apiSubmitSupplierRekap\(token, payload\)/, 'Each supplier report must be written by its own backend submission path');
+has(backend, /jenisLaporan:'supplier',supplierId,supplierNama:supplier\.nama/, 'Supplier submissions must be explicitly identified in the Setoran sheet');
+has(backend, /totalTunai:0,totalQris:0,totalTransfer:0,totalSistem,pengeluaran:0,expectedSetoran:0/, 'Supplier-only Setoran rows must not duplicate daily cash receipts or shared expenses');
+has(backend, /const penerimaanAktual = isSupplierReport \? 0 : totalTunai \+ qris \+ transfer/, 'Approving a supplier report must not post duplicate money into main cash');
+has(backend, /const supplierRowsHariIni = setoranHariIni\.filter\(isSupplierSetoran_\)/, 'Daily recap must recognize both active and rejected supplier-specific reports');
+has(backend, /totalPenjualanUntukSelisih = totalSistem \+ supplierRowsAktif\.reduce/, 'Daily reconciliation must combine submitted supplier sales with remaining daily sales');
+has(backend, /previousQtyByCatalog/, 'Resubmitting a rejected supplier report must reconcile stock quantity changes rather than subtract stock twice');
+has(backend, /function isSupplierSetoran_\(row\)/, 'New supplier report rows must be distinguishable from legacy daily Setoran rows');
+has(backend, /jenisLaporan:isSupplierSetoran_\(header\) \? 'supplier' : 'harian'/, 'Admin detail endpoint must return the report type and supplier name');
+has(frontend, /Menunggu Pemeriksaan Admin · /, 'Employee must see which supplier has entered the admin review queue');
+has(frontend, /supplierReport \? 'Detail Laporan Supplier' : 'Detail Setoran'/, 'Admin detail view must identify an individual supplier report');
+has(frontend, /supplierReportIds\.has\(String\(x\.setoranId\)\)/, 'Daily recap preview must include supplier payments already linked to supplier reports');
+has(frontend, /const sentSupplierIds = new Set\(\(d\.supplierReports \|\| \[\]\)\.map/, 'Daily recap must exclude supplier items already submitted separately, including rejected reports');
