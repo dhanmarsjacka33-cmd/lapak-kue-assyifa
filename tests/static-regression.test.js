@@ -443,6 +443,20 @@ has(frontend, /Tidak termasuk dalam omzet dan profit final Analytics/, 'Analytic
 has(frontend, /html \+= tabAbsensiHariIni\(true\)/, 'Absensi main page must include today attendance without a separate menu');
 has(frontend, /function tabAbsensiHariIni\(compact = false\)/, 'Standalone attendance view must remain compatible');
 
+// Admin supplier payments are accounting metadata and must not create a Kas outflow.
+const adminSupplierPayStart = backend.indexOf('function apiBayarSupplier(');
+const adminSupplierPayEnd = backend.indexOf('function apiGetRiwayatBayarSupplier(', adminSupplierPayStart);
+const adminSupplierPayCode = backend.slice(adminSupplierPayStart, adminSupplierPayEnd);
+has(adminSupplierPayCode, /getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin supplier payment must use its own payment ledger');
+has(adminSupplierPayCode, /appendObjectsByHeaders\(paymentSheet,\[paymentRow\]\)/, 'Admin supplier payment must preserve a dedicated payment record');
+has(adminSupplierPayCode, /Kas Besar tidak dikurangi/, 'Admin supplier payment confirmation must disclose that main cash is not reduced');
+if (/getSheetByName\('Kas'\)|appendObjectsByHeaders\(kasSheet|kategori:'Konsinyasi'|tipe:'Keluar'/.test(adminSupplierPayCode)) {
+  throw new Error('Admin supplier payment must not create a Kas Keluar entry');
+}
+has(backend, /name: 'PembayaranSupplierAdmin'/, 'Dedicated admin supplier payment ledger must be included in the database schema');
+has(backend, /function getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin supplier payment ledger must be created non-destructively when needed');
+has(backend, /getSheetByName\('PembayaranSupplierAdmin'\)[\s\S]*?historyKey:'ADMIN_'/, 'Admin supplier payment history must be readable independently of the Kas ledger');
+
 // Supplier billing and payment history are presented together without removing the legacy route.
 has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier billing page must include payment history');
 has(frontend, /function tabRiwayatBayarSupplier\(compact = false\)/, 'Legacy supplier payment history route must remain available');
