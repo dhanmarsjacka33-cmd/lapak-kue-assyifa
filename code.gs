@@ -1,6 +1,6 @@
 /**
- * Kue As-Syifa POS v5.15 — Backend
- * v5.15: Pembatalan pembayaran supplier divalidasi terhadap alokasi invoice dan saldo asal sebelum pemulihan.
+ * Kue As-Syifa POS v5.16 — Backend
+ * v5.16: Pembayaran supplier admin dicatat terpisah dari Kas Besar; pembatalan pembayaran karyawan divalidasi per alokasi.
  */
 
 const CONFIG = {
@@ -26,7 +26,7 @@ function _clearSheetCache(name) { if (name) { delete __sheetCache[name]; return;
 // ============================================================
 //  ENTRY
 // ============================================================
-function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.15', backendVersion: '5.15', setoranSchemaVersion: 3 }); }
+function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.16', backendVersion: '5.16', setoranSchemaVersion: 3 }); }
 
 function doPost(e) {
   try {
@@ -4543,7 +4543,8 @@ function apiBayarSupplier(token, payload) {
       return {success:false,message:'Pembayaran gagal. Perubahan dibatalkan: '+writeError.message};
     }
     _clearSheetCache();
-    logAction(sess.username || sess.name || 'Admin','BAYAR_SUPPLIER_TANPA_KAS',{paymentId,supplierId,totalBayar,metode,count:rowsToUpdate.length});
+    try { logAction(sess.username || sess.name || 'Admin','BAYAR_SUPPLIER_TANPA_KAS',{paymentId,supplierId,totalBayar,metode,count:rowsToUpdate.length}); }
+    catch(logError) { console.error('Log pembayaran supplier gagal, transaksi tetap tersimpan:',logError.message); }
     const sup = getSheetData('Suppliers').find(s => String(s.id) === supplierId) || {};
     return {
       success:true,
