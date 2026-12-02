@@ -339,9 +339,11 @@ has(frontend, /Rincian Tagihan/, 'Supplier page must use an explicit invoice det
 has(frontend, /Proses Pembayaran/, 'Supplier page must use an explicit payment action');
 has(frontend, /statusLabel = belumDibayar \? 'Belum dibayar' : item\.status === 'Bayar' \? 'Lunas'/, 'Supplier transaction history must translate internal states into clear labels');
 has(frontend, /Riwayat Pembayaran/, 'Supplier page must provide a direct route to payment history');
-has(backend, /pendingCount: 0, totalDibayar: 0, countDibayar: 0/, 'Supplier balance summary must expose pending and paid totals separately');
-has(backend, /if \(k\.status === 'Pending'\)/, 'Supplier balance must calculate outstanding invoices from pending rows');
-has(backend, /else if \(k\.status === 'Bayar'\)/, 'Supplier balance must calculate paid history from paid rows');
+has(backend, /pendingCount:0,totalDibayar:0,countDibayar:0/, 'Supplier balance summary must expose pending and paid totals separately');
+has(backend, /if \(String\(k\.status\) === 'Pending'\)[\s\S]*?balanceMap\[sid\]\.pending \+= Math\.max\(0,Number\(k\.utang\)\|\|0\)/, 'Supplier balance must calculate outstanding invoices from remaining pending balances');
+has(backend, /getSheetData\('BayarTitipanKaryawan'\)[\s\S]*?balanceMap\[sid\]\.totalDibayar \+= amount/, 'Supplier balance must include active employee payments, including partial payments');
+has(backend, /getSheetData\('PembayaranSupplierAdmin'\)[\s\S]*?balanceMap\[sid\]\.totalDibayar \+= amount/, 'Supplier balance must include admin payments from the dedicated supplier ledger');
+has(backend, /String\(k\.status\) !== 'Bayar' \|\| !String\(k\.kasId \|\| ''\)/, 'Only legacy paid invoices explicitly linked to Kas are counted in legacy payment totals');
 
 
 // Supplier invoice detail and payment confirmation use the backend's grouped source breakdown.
