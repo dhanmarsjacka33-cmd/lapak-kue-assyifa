@@ -704,7 +704,8 @@ function summaryHTML() {
   $$('[data-peng-row]').forEach(r => { const el = r.querySelector('[data-peng-nom]'); if (el) pengeluaran += parseInt(el.value, 10) || 0; });
   const tk = S.titipanKaryawan || {};
   const tagihanBelumDibayar = (tk.pending || []).reduce((sum, x) => sum + (Number(x.total) || 0), 0);
-  const pembayaranTitipan = (tk.sudahBayar || []).filter(x => !x.setoranId);
+  const supplierReportIds = new Set((d.supplierReports || []).filter(r => r.status !== 'rejected').map(r => String(r.id)));
+  const pembayaranTitipan = (tk.sudahBayar || []).filter(x => !x.setoranId || supplierReportIds.has(String(x.setoranId)));
   const totalTitipanTunai = pembayaranTitipan.filter(x => (x.metode || 'Tunai') === 'Tunai').reduce((s,x) => s + (x.total || 0),0);
   const totalTitipanQris = pembayaranTitipan.filter(x => x.metode === 'QRIS').reduce((s,x) => s + (x.total || 0),0);
   const totalTitipanTransfer = pembayaranTitipan.filter(x => x.metode === 'Transfer').reduce((s,x) => s + (x.total || 0),0);
@@ -2204,7 +2205,7 @@ async async function prepareRekapDraft(supplierId) {
 async function doSubmitRekap() {
   if (S.submitting) return;
   const d = S.karyawan;
-  const sentSupplierIds = new Set((d.supplierReports || []).filter(r => r.status === 'pending' || r.status === 'approved').map(r => String(r.supplierId)));
+  const sentSupplierIds = new Set((d.supplierReports || []).map(r => String(r.supplierId)));
   const items = d.distribusi.filter(x => !(x.tipeTransaksi === 'TitipJual' && sentSupplierIds.has(String(x.supplierId)))).map(x => ({ katalogId: x.katalogId, qtySisa: S.rekap[x.katalogId] || 0 }));
   const pengeluaran = [];
   $$('[data-peng-row]').forEach(r => {
@@ -2221,7 +2222,8 @@ async function doSubmitRekap() {
   const transfer = parseInt(($('input[name="transfer"]') || {}).value, 10) || 0;
   const pengeluaranTotal = $$('[data-peng-row]').reduce((sum,r) => sum + (parseInt((r.querySelector('[data-peng-nom]') || {}).value,10)||0),0);
   const titipanState = S.titipanKaryawan || {};
-  const pembayaranSupplier = (titipanState.sudahBayar || []).filter(x => !x.setoranId).reduce((sum,x) => sum + (Number(x.total)||0),0);
+  const supplierReportIds = new Set((d.supplierReports || []).filter(r => r.status !== 'rejected').map(r => String(r.id)));
+  const pembayaranSupplier = (titipanState.sudahBayar || []).filter(x => !x.setoranId || supplierReportIds.has(String(x.setoranId))).reduce((sum,x) => sum + (Number(x.total)||0),0);
   const tagihanBelumDibayar = (titipanState.pending || []).reduce((sum,x) => sum + (Number(x.total)||0),0);
   const selisih = totalLaku - pembayaranSupplier - (tunai + qris + transfer + pengeluaranTotal);
   const konfirmasi = '<div style="padding:4px 0"><div class="row-between text-sm mb-2"><span class="text-gray">Total Penjualan</span><strong>' + fmtRp(totalLaku) + '</strong></div><div class="row-between text-sm mb-2"><span class="text-gray">Pembayaran supplier</span><strong>- ' + fmtRp(pembayaranSupplier) + '</strong></div>' + (tagihanBelumDibayar > 0 ? '<div class="row-between text-sm mb-2"><span class="text-gray">Sisa tagihan belum dibayar</span><strong>' + fmtRp(tagihanBelumDibayar) + '</strong></div>' : '') + '<div class="alert alert-info text-xs mt-2">Tidak wajib melunasi semua supplier untuk mengirim laporan. Sisa tagihan tetap tercatat dan dapat dibayar kemudian.</div><div class="row-between text-sm mb-2"><span class="text-gray">Tunai + QRIS + Transfer + Pengeluaran</span><strong>' + fmtRp(tunai + qris + transfer + pengeluaranTotal) + '</strong></div><div class="row-between text-sm" style="border-top:1px solid #f1f5f9;padding-top:8px;margin-top:8px"><span class="text-gray">Selisih</span><strong class="' + (Math.abs(selisih) < 1 ? 'text-green' : 'text-red') + '">' + fmtRp(selisih) + '</strong></div><p class="text-xs text-gray mt-3">Supplier yang belum dibayar tetap tercatat sebagai saldo kewajiban lapak.</p><p class="text-xs text-gray mt-1">Data tidak bisa diubah setelah dikirim.</p></div>';
