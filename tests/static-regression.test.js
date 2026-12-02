@@ -444,7 +444,7 @@ has(frontend, /function tabRiwayatBayarSupplier\(compact = false\)/, 'Legacy sup
 has(frontend, /cached\('getRiwayatBayarSupplier'.*?'riwayatBayarSupplier'\)/, 'Supplier page must load payment history data');
 
 has(backend, /function ensureHeadersNonDestructive\(sheet, required\)/, 'Legacy Setoran headers must be extended without shifting historical columns');
-has(backend, /ensureHeadersNonDestructive\(setoranSheet, requiredSetoran\)/, 'Daily submit must safely append missing Setoran headers before writing');
+has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/, 'Daily submit must safely migrate Setoran and SetoranDetail before writing');
 has(frontend, /t\.name === 'transfer'.*updateSummary\(\)/, 'Transfer receipt input must refresh the settlement summary immediately');
 has(frontend, /style="color:#1d4ed8"/, 'Empty receipt guidance must be informational rather than shown as an error');
 
