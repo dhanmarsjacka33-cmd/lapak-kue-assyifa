@@ -65,6 +65,19 @@ Pengiriman/persetujuan setoran ditahan jika ada koreksi kewajiban yang masih men
 
 ## Status implementasi
 
-Perlindungan awal pada endpoint pembayaran telah ditambahkan: jika invoice pending memiliki invoice saudara dengan kunci draft yang sama dan invoice saudara itu sudah menerima pembayaran aktif, karyawan tidak dapat mengubah invoice pending tersebut melalui form pembayaran. Aplikasi mengarahkan koreksi ke admin.
+### Sudah diterapkan pada backend 5.16
 
-Fitur pengajuan/persetujuan koreksi dan buku saldo kredit supplier belum diimplementasikan dalam tahap ini. Keduanya memerlukan perubahan backend, UI admin/karyawan, skema sheet non-destruktif, serta pengujian integrasi sebelum digunakan.
+- Perlindungan pembayaran karyawan: jika invoice pending memiliki invoice saudara dengan kunci draft yang sama dan invoice saudara tersebut sudah menerima pembayaran aktif, karyawan tidak dapat mengubah invoice pending melalui form pembayaran. Koreksi diarahkan ke admin.
+- Pembatalan pembayaran karyawan memvalidasi alokasi per invoice, total alokasi, supplier/lapak, dan batas saldo invoice sebelum menulis perubahan. Pembayaran lama tanpa rincian nominal per invoice ditahan dari pembatalan otomatis.
+- Pembayaran admin menggunakan buku khusus `PembayaranSupplierAdmin`. Metode Tunai/QRIS/Transfer hanya disimpan sebagai metadata; endpoint ini tidak membuat Kas Keluar.
+- Riwayat pembayaran admin tetap ditampilkan dari buku khusus, sedangkan riwayat lama yang memiliki tautan Kas tetap dibaca dari data historis.
+- Ringkasan total dibayar menggabungkan pembayaran aktif karyawan, pembayaran admin baru, dan transaksi admin lama yang terhubung ke Kas tanpa menghitung buku baru dua kali.
+
+### Belum diimplementasikan
+
+- Pengajuan dan persetujuan koreksi invoice oleh karyawan/admin, termasuk alur koreksi setelah invoice dibayar.
+- Buku saldo kredit/kelebihan pembayaran per supplier dan pemakaian otomatis pada invoice berikutnya.
+- Pengujian integrasi transaksi menggunakan salinan/fixture spreadsheet TESTING. Pemeriksaan statis tidak membuktikan transaksi nyata.
+- Rekonsiliasi mendalam untuk data historis yang invoice atau alokasi pembayarannya tidak lengkap.
+
+Fitur koreksi dan kredit supplier memerlukan skema sheet non-destruktif, UI karyawan/admin, catatan audit, persetujuan idempoten, serta pengujian skenario sebelum digunakan pada produksi.
