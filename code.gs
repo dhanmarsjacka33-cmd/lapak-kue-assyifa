@@ -1,6 +1,6 @@
 /**
- * Kue As-Syifa POS v5.13 — Backend
- * v5.13: Migrasi Setoran dan SetoranDetail non-destruktif sebelum submit maupun saat admin membuka antrean.
+ * Kue As-Syifa POS v5.15 — Backend
+ * v5.15: Pembatalan pembayaran supplier divalidasi terhadap alokasi invoice dan saldo asal sebelum pemulihan.
  */
 
 const CONFIG = {
@@ -26,7 +26,7 @@ function _clearSheetCache(name) { if (name) { delete __sheetCache[name]; return;
 // ============================================================
 //  ENTRY
 // ============================================================
-function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.14', backendVersion: '5.14', setoranSchemaVersion: 3 }); }
+function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.15', backendVersion: '5.15', setoranSchemaVersion: 3 }); }
 
 function doPost(e) {
   try {
