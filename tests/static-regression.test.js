@@ -391,7 +391,7 @@ has(cancelApi, /allocatedTotal !== paymentTotal/, 'Cancellation must reconcile a
 has(cancelApi, /values\[kLapak\].*lapakId.*values\[kSupplier\].*supplierId/s, 'Cancellation must validate invoice outlet and supplier ownership');
 has(cancelApi, /restored>original/, 'Cancellation must not restore more than the original invoice amount');
 has(cancelApi, /const journal=beginWriteJournal\(\['Konsinyasi','BayarTitipanKaryawan'\]\)/, 'Payment cancellation must journal invoice and payment status changes atomically');
-has(cancelApi, /if \(setoranId\) return \{success:false,message:'Sudah masuk rekap setoran\./, 'Payments already included in a settlement must not be cancelled by employees');
+has(cancelApi, /if \(setoranId\) return \{success:false, message:'Sudah masuk rekap setoran\./, 'Payments already included in a settlement must not be cancelled by employees');
 
 
 // Admin settlement view clarifies that supplier payments may settle older invoices.
