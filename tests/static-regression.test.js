@@ -454,6 +454,7 @@ if (/getSheetByName\('Kas'\)|appendObjectsByHeaders\(kasSheet|kategori:'Konsinya
   throw new Error('Admin supplier payment must not create a Kas Keluar entry');
 }
 has(backend, /name: 'PembayaranSupplierAdmin'/, 'Dedicated admin supplier payment ledger must be included in the database schema');
+has(adminSupplierPayCode, /Log pembayaran supplier gagal, transaksi tetap tersimpan/, 'Audit log failure must not mask a completed supplier payment');
 has(backend, /function getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin supplier payment ledger must be created non-destructively when needed');
 has(backend, /getSheetByName\('PembayaranSupplierAdmin'\)[\s\S]*?historyKey:'ADMIN_'/, 'Admin supplier payment history must be readable independently of the Kas ledger');
 
@@ -475,7 +476,7 @@ has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSc
   'Opening the admin setoran queue must migrate the schema before reading records');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
-has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.15', backendVersion: '5\.15', setoranSchemaVersion: 3 \}\); \}/,
+has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.16', backendVersion: '5\.16', setoranSchemaVersion: 3 \}\); \}/,
   'Backend GET health response must expose the deployed Setoran schema version');
 
 
