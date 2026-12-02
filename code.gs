@@ -219,6 +219,7 @@ function setupDatabase() {
     { name: 'RekapPayroll',    headers: ['id','bulan','userId','userName','rincianJSON','totalBersih','kasId','dibayarAt','dibayarBy'] },
     { name: 'Konsinyasi',      headers: ['id','tanggal','supplierId','lapakId','katalogId','qtyLaku','hargaTitip','utang','status','kasId','bayarAt','bayarBy','setoranId','catatan'] },
     { name: 'BayarTitipanKaryawan', headers: ['id','tanggal','lapakId','supplierId','userName','totalBayar','konsinyasiIds','setoranId','createdAt','catatan','noNota','metode','status'] },
+    { name: 'PembayaranSupplierAdmin', headers: ['id','tanggal','createdAt','supplierId','userId','userName','totalBayar','metode','konsinyasiIds','status','catatan'] },
     { name: 'TemplateBox',     headers: ['id','nama','hargaPaket','keterangan','aktif'] },
     { name: 'TemplateBoxItem', headers: ['id','templateBoxId','katalogId','qty'] },
     { name: 'PesananPelanggan',headers: ['id','tanggal','pelangganNama','pelangganHp','tanggalAmbil','jenisAmbil','metodeAmbil','alamat','catatan','totalSistem','dp','sisaBayar','metodeBayar','status','bonusAntarId','kasIdDp','kasIdLunas','createdAt','createdBy','updatedAt','pelangganEmail'] },
@@ -4452,59 +4453,111 @@ function apiGetSaldoSupplier(token) {
   });
   return Object.values(balanceMap).sort((a, b) => b.pending - a.pending);
 }
+function getOrCreatePembayaranSupplierAdminSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const headers = ['id','tanggal','createdAt','supplierId','userId','userName','totalBayar','metode','konsinyasiIds','status','catatan'];
+  let sheet = ss.getSheetByName('PembayaranSupplierAdmin');
+  if (!sheet) {
+    sheet = ss.insertSheet('PembayaranSupplierAdmin');
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#fef3c7');
+  } else {
+    ensureHeadersNonDestructive(sheet, headers);
+  }
+  return sheet;
+}
+
 function apiBayarSupplier(token, payload) {
   const sess = requireRole(token, ['admin']);
   payload = payload || {};
   const supplierId = String(payload.supplierId || '').trim();
-  if (!supplierId) return { success: false, message: 'Supplier wajib.' };
+  if (!supplierId) return { success:false, message:'Supplier wajib.' };
   const metode = String(payload.metode || 'Tunai').trim();
   if (!['Tunai','QRIS','Transfer'].includes(metode)) return { success:false, message:'Metode pembayaran harus Tunai, QRIS, atau Transfer.' };
+
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) return { success: false, message: 'Sistem sibuk. Coba lagi.' };
+  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) return { success:false, message:'Sistem sibuk. Coba lagi.' };
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName('Konsinyasi');
+    if (!sheet || !hasHeaders(sheet, ['id','supplierId','lapakId','katalogId','qtyLaku','hargaTitip','status','utang','bayarAt','bayarBy','kasId'])) {
+      return {success:false,message:'Struktur Konsinyasi belum lengkap. Tidak ada perubahan.'};
+    }
     const data = sheet.getDataRange().getValues();
-    const h = data[0];
-    const iSupplier = h.indexOf('supplierId'), iStatus = h.indexOf('status');
-    const iUtang = h.indexOf('utang'), iKasId = h.indexOf('kasId');
-    const iBayarAt = h.indexOf('bayarAt'), iBayarBy = h.indexOf('bayarBy');
-    if (iSupplier < 0 || iStatus < 0 || iUtang < 0 || iKasId < 0) return {success:false,message:'Struktur Konsinyasi belum lengkap. Tidak ada perubahan.'};
+    const h = data[0].map(x => String(x).trim());
+    const ix = name => h.indexOf(name);
     let totalBayar = 0;
     const rowsToUpdate = [];
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][iSupplier]) === supplierId && data[i][iStatus] === 'Pending') {
-        totalBayar += Number(data[i][iUtang]) || 0; rowsToUpdate.push(i + 1);
+    const allocations = [];
+    for (let i=1;i<data.length;i++) {
+      if (String(data[i][ix('supplierId')]) !== supplierId || String(data[i][ix('status')]) !== 'Pending') continue;
+      const amount = Number(data[i][ix('utang')]) || 0;
+      if (!Number.isSafeInteger(amount) || amount < 0) {
+        return {success:false,message:'Ada saldo tagihan yang tidak valid. Pembayaran dihentikan agar catatan supplier tetap akurat.'};
       }
+      if (amount === 0) continue;
+      const invoiceId = String(data[i][ix('id')] || '');
+      if (!invoiceId) return {success:false,message:'Ditemukan tagihan tanpa ID. Tidak ada perubahan.'};
+      totalBayar += amount;
+      if (!Number.isSafeInteger(totalBayar)) return {success:false,message:'Total tagihan melebihi batas angka yang aman.'};
+      rowsToUpdate.push({row:i+1,id:invoiceId,amount});
+      allocations.push({id:invoiceId,amount});
     }
-    if (totalBayar <= 0) return { success: false, message: 'Tidak ada utang pending.' };
-    const kasSheet = ss.getSheetByName('Kas');
-    if (!hasHeaders(kasSheet, ['id','tanggal','keterangan','tipe','nominal','saldo'])) return {success:false,message:'Struktur Kas belum lengkap. Tidak ada perubahan.'};
-    const kasData = kasSheet.getDataRange().getValues();
-    const iSaldo = kasData[0].indexOf('saldo');
-    const saldoLama = kasData.length > 1 ? Number(kasData[kasData.length - 1][iSaldo]) || 0 : 0;
-    const kasId = 'KS' + Utilities.getUuid().slice(0, 8).toUpperCase();
-    const sup = getSheetData('Suppliers').find(s => String(s.id) === supplierId) || {};
-    const kasRow = {id:kasId,tanggal:new Date(),keterangan:'Bayar Supplier: '+(sup.nama||supplierId)+' ('+rowsToUpdate.length+' transaksi) ['+metode+']',tipe:'Keluar',kategori:'Konsinyasi',metode,nominal:totalBayar,saldo:saldoLama-totalBayar};
-    const journal = beginWriteJournal(['Konsinyasi','Kas']);
+    if (totalBayar <= 0 || !rowsToUpdate.length) return {success:false,message:'Tidak ada utang pending.'};
+
+    // Metode pembayaran hanya metadata. Pembayaran supplier dicatat pada
+    // buku pembayaran supplier, bukan sebagai Kas Keluar/Kas Besar.
+    const paymentSheet = getOrCreatePembayaranSupplierAdminSheet_();
+    const paymentId = 'BSA' + Utilities.getUuid().slice(0,8).toUpperCase();
+    const now = new Date();
+    const paymentRow = {
+      id:paymentId,
+      tanggal:now,
+      createdAt:now,
+      supplierId,
+      userId:sess.id || '',
+      userName:sess.username || sess.name || '',
+      totalBayar,
+      metode,
+      konsinyasiIds:JSON.stringify(allocations),
+      status:'Active',
+      catatan:'Pembayaran seluruh tagihan pending supplier'
+    };
+    const journal = beginWriteJournal(['Konsinyasi','PembayaranSupplierAdmin']);
     try {
-      appendObjectsByHeaders(kasSheet,[kasRow]);
-      rowsToUpdate.forEach(r => {
-        journalSetValue(journal, sheet, r, iStatus + 1, 'Bayar');
-        journalSetValue(journal, sheet, r, iKasId + 1, kasId);
-        if (iBayarAt >= 0) journalSetValue(journal, sheet, r, iBayarAt + 1, new Date());
-        if (iBayarBy >= 0) journalSetValue(journal, sheet, r, iBayarBy + 1, sess.username);
+      rowsToUpdate.forEach(item => {
+        journalSetValue(journal,sheet,item.row,ix('status')+1,'Bayar');
+        journalSetValue(journal,sheet,item.row,ix('bayarAt')+1,now);
+        journalSetValue(journal,sheet,item.row,ix('bayarBy')+1,sess.username || sess.name || 'Admin');
+        // Kosong berarti tidak ada transaksi Kas yang ditautkan.
+        journalSetValue(journal,sheet,item.row,ix('kasId')+1,'');
       });
-    } catch (writeError) {
+      appendObjectsByHeaders(paymentSheet,[paymentRow]);
+    } catch(writeError) {
       try { rollbackWriteJournal(journal); }
-      catch (rollbackError) { console.error('Gagal rollback pembayaran supplier:',rollbackError.message); return {success:false,message:'Pembayaran gagal dan pemulihan otomatis perlu diperiksa. '+writeError.message+' | '+rollbackError.message}; }
+      catch(rollbackError) {
+        return {success:false,message:'Pembayaran gagal dan pemulihan otomatis perlu pemeriksaan admin: '+writeError.message+' | '+rollbackError.message};
+      }
       _clearSheetCache();
       return {success:false,message:'Pembayaran gagal. Perubahan dibatalkan: '+writeError.message};
     }
     _clearSheetCache();
-    return { success: true, message: 'Bayar ' + (sup.nama || supplierId) + ': Rp ' + totalBayar.toLocaleString('id-ID') + ' via ' + metode, total: totalBayar, count: rowsToUpdate.length, kasId, metode };
-  } finally { lock.releaseLock(); }
+    logAction(sess.username || sess.name || 'Admin','BAYAR_SUPPLIER_TANPA_KAS',{paymentId,supplierId,totalBayar,metode,count:rowsToUpdate.length});
+    const sup = getSheetData('Suppliers').find(s => String(s.id) === supplierId) || {};
+    return {
+      success:true,
+      message:'Pembayaran '+(sup.nama || supplierId)+' sebesar Rp '+totalBayar.toLocaleString('id-ID')+' via '+metode+' berhasil dicatat. Kas Besar tidak dikurangi.',
+      total:totalBayar,
+      count:rowsToUpdate.length,
+      paymentId,
+      metode
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
+
 function apiGetRiwayatBayarSupplier(token, filter) {
   requireRole(token, ['admin']);
   filter = filter || {};
@@ -4534,11 +4587,76 @@ function apiGetRiwayatBayarSupplier(token, filter) {
       jenis: String(k.catatan || '').indexOf('PEMBELIAN_SUSULAN|') === 0 ? 'Pembelian susulan' : 'Titipan terjual'
     });
   });
+  const invoiceMap = {};
+  getSheetData('Konsinyasi').forEach(k => { invoiceMap[String(k.id)] = k; });
+  const adminPaymentSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('PembayaranSupplierAdmin');
+  if (adminPaymentSheet && adminPaymentSheet.getLastRow() > 1) {
+    getSheetData('PembayaranSupplierAdmin').forEach(p => {
+      if (String(p.status || 'Active') !== 'Active') return;
+      const paymentId = String(p.id || '');
+      const supplierKey = String(p.supplierId || '');
+      if (!paymentId || !supplierKey) return;
+      const raw = String(p.konsinyasiIds || '');
+      let allocations = [];
+      let validDetail = false;
+      try {
+        allocations = JSON.parse(raw);
+        validDetail = Array.isArray(allocations) && allocations.length > 0 &&
+          allocations.every(x => x && x.id && Number.isSafeInteger(Number(x.amount)) && Number(x.amount) > 0);
+      } catch (e) {
+        allocations = [];
+      }
+      const total = Number(p.totalBayar) || 0;
+      const allocatedTotal = allocations.reduce((sum,x) => sum + (Number(x.amount) || 0),0);
+      if (!Number.isSafeInteger(total) || total <= 0 || allocatedTotal !== total) validDetail = false;
+      const items = [];
+      if (validDetail) {
+        allocations.forEach(x => {
+          const invoice = invoiceMap[String(x.id)];
+          if (!invoice || String(invoice.supplierId) !== supplierKey || String(invoice.status) !== 'Bayar') {
+            validDetail = false;
+            return;
+          }
+          items.push({
+            id:String(invoice.id),
+            nama:katMap[invoice.katalogId] || invoice.katalogId || 'Produk',
+            tanggal:formatDate(invoice.tanggal),
+            lapakNama:lapakMap[invoice.lapakId] || invoice.lapakId || '-',
+            qty:Number(invoice.qtyLaku) || 0,
+            hargaTitip:Number(invoice.hargaTitip) || 0,
+            utang:Number(x.amount) || 0,
+            jenis:String(invoice.catatan || '').indexOf('PEMBELIAN_SUSULAN|') === 0 ? 'Pembelian susulan' : 'Titipan terjual'
+          });
+        });
+        if (items.length !== allocations.length) validDetail = false;
+      }
+      const paymentDate = p.createdAt instanceof Date ? p.createdAt :
+        (p.tanggal instanceof Date ? p.tanggal : null);
+      grouped['ADMIN_'+paymentId] = {
+        historyKey:'ADMIN_'+paymentId,
+        kasId:'',
+        supplierId:supplierKey,
+        supplierNama:supMap[supplierKey] || supplierKey,
+        bayarAt:paymentDate ? formatDateTime(paymentDate) : String(p.tanggal || ''),
+        bayarBy:p.userName || 'Admin',
+        metode:p.metode || '',
+        total,
+        count:validDetail ? items.length : (allocations.length || 0),
+        detailAvailable:validDetail,
+        items,
+        _sortAt:paymentDate ? paymentDate.getTime() : 0
+      };
+    });
+  }
+
   let list = Object.values(grouped).sort((a, b) => {
-    const ta = new Date((kasMap[String(a.kasId)] || {}).tanggal || a.bayarAt || 0).getTime() || 0;
-    const tb = new Date((kasMap[String(b.kasId)] || {}).tanggal || b.bayarAt || 0).getTime() || 0;
+    const legacyA = new Date((kasMap[String(a.kasId)] || {}).tanggal || a.bayarAt || 0).getTime() || 0;
+    const legacyB = new Date((kasMap[String(b.kasId)] || {}).tanggal || b.bayarAt || 0).getTime() || 0;
+    const ta = Number(a._sortAt) || legacyA;
+    const tb = Number(b._sortAt) || legacyB;
     return tb - ta;
   });
+  list.forEach(x => { delete x._sortAt; });
   if (filter.supplierId) list = list.filter(x => String(x.supplierId) === String(filter.supplierId));
   return list;
 }
