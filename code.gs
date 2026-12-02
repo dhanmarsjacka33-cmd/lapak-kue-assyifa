@@ -282,7 +282,7 @@ function setupDatabase() {
     });
     usersSheet.getRange(2, 1, rows.length, 11).setValues(rows);
     _clearSheetCache();
-    return 'Setup v5.11 selesai. Password awal:\\n' + credentials.join('\\n');
+    return 'Setup v5.11 selesai. Password awal:\n' + credentials.join('\n');
   }
   _clearSheetCache();
   return 'Setup v5.11 selesai. Sheet Users sudah berisi akun; tidak ada perubahan akun.';
@@ -359,9 +359,9 @@ function resetDataTransaksiProduksi() {
 
   const answer = ui.alert(
     'KONFIRMASI RESET DATA PRODUKSI',
-    'Spreadsheet aktif: ' + ss.getName() + '\\n\\n' +
-      'Semua baris transaksi pada ' + sheetsToClear.length + ' sheet akan DIHAPUS PERMANEN.\\n' +
-      'Akun, supplier, lapak, katalog, jadwal, harga, template box, dan pengaturan payroll tetap dipertahankan.\\n\\n' +
+    'Spreadsheet aktif: ' + ss.getName() + '\n\n' +
+      'Semua baris transaksi pada ' + sheetsToClear.length + ' sheet akan DIHAPUS PERMANEN.\n' +
+      'Akun, supplier, lapak, katalog, jadwal, harga, template box, dan pengaturan payroll tetap dipertahankan.\n\n' +
       'Pastikan ini benar-benar Spreadsheet PRODUKSI dan cadangan offline sudah tersedia. Lanjutkan?',
     ui.ButtonSet.YES_NO
   );
@@ -387,8 +387,8 @@ function resetDataTransaksiProduksi() {
     });
     _clearSheetCache();
     invalidateMasterCache();
-    return 'RESET SELESAI pada spreadsheet: ' + ss.getName() + '\\n' + result.join('\\n') +
-      '\\n\\nHeader dan format sheet dipertahankan. Data master dan pengaturan tidak diubah.';
+    return 'RESET SELESAI pada spreadsheet: ' + ss.getName() + '\n' + result.join('\n') +
+      '\n\nHeader dan format sheet dipertahankan. Data master dan pengaturan tidak diubah.';
   } finally {
     lock.releaseLock();
   }
@@ -419,7 +419,7 @@ function resetUsersSheet() {
   });
   sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
   _clearSheetCache();
-  return 'Users direset. Password awal:\\n' + credentials.join('\\n');
+  return 'Users direset. Password awal:\n' + credentials.join('\n');
 }
 
 function tambahUserWiwin() {
