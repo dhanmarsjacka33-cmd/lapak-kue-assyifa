@@ -391,7 +391,7 @@ has(cancelApi, /allocatedTotal !== paymentTotal/, 'Cancellation must reconcile a
 has(cancelApi, /values\[kLapak\].*lapakId.*values\[kSupplier\].*supplierId/s, 'Cancellation must validate invoice outlet and supplier ownership');
 has(cancelApi, /restored>original/, 'Cancellation must not restore more than the original invoice amount');
 has(cancelApi, /const journal=beginWriteJournal\(\['Konsinyasi','BayarTitipanKaryawan'\]\)/, 'Payment cancellation must journal invoice and payment status changes atomically');
-has(cancelApi, /if \(setoranId\) return \{success:false, message:'Sudah masuk rekap setoran\./, 'Payments already included in a settlement must not be cancelled by employees');
+has(cancelApi, /if \(setoranId\) return \{\s*success:false,\s*message:'Sudah masuk rekap setoran\./, 'Payments already included in a settlement must not be cancelled by employees');
 
 
 // Admin settlement view clarifies that supplier payments may settle older invoices.
@@ -461,7 +461,7 @@ has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSc
   'Opening the admin setoran queue must migrate the schema before reading records');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
-has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.14', backendVersion: '5\.14', setoranSchemaVersion: 3 \}\); \}/,
+has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.15', backendVersion: '5\.15', setoranSchemaVersion: 3 \}\); \}/,
   'Backend GET health response must expose the deployed Setoran schema version');
 
 
