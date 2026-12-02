@@ -2349,6 +2349,11 @@ function apiSubmitRekap(token, payload) {
     _clearSheetCache('Setoran');
     rejectedSetoranIds = getRejectedSetoranIdMap_(sess.lapakId);
     bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) && String(b.status || 'Active') === 'Active');
+    const setoranHariIni = getSheetData('Setoran').filter(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId));
+    if (setoranHariIni.some(isDailySetoran_)) return {success:false,message:'Rekap harian sudah dikirim.'};
+    const supplierRowsAktif = setoranHariIni.filter(x => isSupplierSetoran_(x) && normalizeSetoranStatus(x.status) !== 'rejected');
+    const supplierIdSudahDikirim = {}; supplierRowsAktif.forEach(x => { supplierIdSudahDikirim[String(x.supplierId)] = true; });
+    for (const it of items) { const k = katMap[String(it.katalogId)]; if (k && supplierIdSudahDikirim[String(k.supplierId)]) return {success:false,message:'Produk supplier yang sudah dikirim terpisah tidak boleh masuk lagi ke rekap harian.'}; }
     const linkedSupplierIds = {}; supplierRowsAktif.forEach(x => { linkedSupplierIds[String(x.id)] = true; });
     const allRelevantPayments = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active' && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)] || linkedSupplierIds[String(b.setoranId)]));
     const totalTitipanTunai = allRelevantPayments.filter(b => String(b.metode || 'Tunai') === 'Tunai').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
@@ -2363,11 +2368,6 @@ function apiSubmitRekap(token, payload) {
     const transferBersih = totalTransfer;
     const expectedSetoran = uangDisetor + qrisBersih + transferBersih;
     const selisih = totalPenjualanUntukSelisih - totalTitipanDibayar - (totalTunai + totalQris + totalTransfer + totalPengeluaran);
-    const setoranHariIni = getSheetData('Setoran').filter(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId));
-    if (setoranHariIni.some(isDailySetoran_)) return {success:false,message:'Rekap harian sudah dikirim.'};
-    const supplierRowsAktif = setoranHariIni.filter(x => isSupplierSetoran_(x) && normalizeSetoranStatus(x.status) !== 'rejected');
-    const supplierIdSudahDikirim = {}; supplierRowsAktif.forEach(x => { supplierIdSudahDikirim[String(x.supplierId)] = true; });
-    for (const it of items) { const k = katMap[String(it.katalogId)]; if (k && supplierIdSudahDikirim[String(k.supplierId)]) return {success:false,message:'Produk supplier yang sudah dikirim terpisah tidak boleh masuk lagi ke rekap harian.'}; }
 
     // Pastikan draft supplier cocok dengan laporan final. Utang draft adalah
     // SALDO SETELAH pembayaran sebagian, bukan nilai tagihan awal.
@@ -2996,13 +2996,14 @@ function apiGetSetoranList(token, filter) {
 }
 function apiGetSetoranDetail(token, setoranId) {
   requireRole(token, ['admin']);
+  const header = getSheetData('Setoran').find(s => String(s.id) === String(setoranId)) || {};
   const detail = getSheetData('SetoranDetail').filter(d => String(d.setoranId) === String(setoranId)).map(d => ({ katalogId:d.katalogId, qtyDrop:Number(d.qtyDrop) || 0, qtySisa:Number(d.qtySisa) || 0, qtyLaku:Number(d.qtyLaku) || 0, hargaJual:Number(d.hargaJual) || 0, hargaBeli:Number(d.hargaBeli) || 0, subtotal:Number(d.subtotal) || 0, tipePelanggan:d.tipePelanggan || 'Umum' }));
   const pengeluaran = getSheetData('PengeluaranLapak').filter(p => String(p.setoranId) === String(setoranId)).map(p => ({ keterangan: p.keterangan, kategori: p.kategori, nominal: Number(p.nominal) || 0 }));
   const pembelianSusulan = getSheetData('Konsinyasi').filter(k => String(k.setoranId) === String(setoranId) && String(k.catatan || '').indexOf('PEMBELIAN_SUSULAN|') === 0).map(k => ({ id:k.id, katalogId:k.katalogId, supplierId:k.supplierId, qty:Number(k.qtyLaku)||0, hargaSatuan:Number(k.hargaTitip)||0, total:Number(k.utang)||0, status:k.status, tanggal:formatDate(k.tanggal), catatan:String(k.catatan||'').split('|').slice(2).join('|') }));
   const katMap = {}; getSheetData('Katalog').forEach(k => katMap[k.id] = k);
   detail.forEach(d => d.nama = (katMap[d.katalogId] || {}).nama || d.katalogId);
   pembelianSusulan.forEach(d => { const k=katMap[d.katalogId]||{}; d.nama=k.nama||d.katalogId; d.supplierNama=(getSheetData('Suppliers').find(s=>String(s.id)===String(d.supplierId))||{}).nama||d.supplierId; });
-  return { items: detail, pengeluaran, pembelianSusulan };
+  return { jenisLaporan:isSupplierSetoran_(header) ? 'supplier' : 'harian', supplierNama:header.supplierNama || '', lapakId:header.lapakId || '', items: detail, pengeluaran, pembelianSusulan };
 }
 function apiAddSetoranPembelianSusulan(token, payload) {
   const sess = requireRole(token, ['admin']);
