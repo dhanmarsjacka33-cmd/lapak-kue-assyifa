@@ -385,7 +385,12 @@ has(submitApi, /rejectedSetoranIds\[String\(b\.setoranId\)\]/, 'The next report 
 has(backend, /function getRejectedSetoranIdMap_\(lapakId\)[\s\S]*?s\.status === 'rejected'[\s\S]*?String\(s\.lapakId\) === String\(lapakId\)/, 'Only rejected reports from the same outlet may release linked supplier payments for the next report');
 has(submitApi, /journalSetValue\(journal, bayarSheet, i \+ 1, bSetoran \+ 1, setoranId\)/, 'Carried supplier payments must be linked once to the next settlement');
 has(titipanApi, /Math\.min\(currentUtang, saldoTerhitung\)/, 'Supplier balance display must not subtract the same payment twice');
-has(cancelApi, /current\+allocationMap\[itemId\]/, 'Cancelling an unlinked payment must restore its allocated amount to the invoice balance');
+has(cancelApi, /item\.current\+allocationMap\[item\.id\]/, 'Cancelling an unlinked payment must restore only the exact allocation for each invoice');
+has(cancelApi, /!rawAllocations\.startsWith\('\['\)[\s\S]*?Pembayaran lama belum menyimpan rincian nominal per tagihan/, 'Legacy payments without exact allocations must be blocked from automatic cancellation');
+has(cancelApi, /allocatedTotal !== paymentTotal/, 'Cancellation must reconcile allocation totals against the recorded payment amount');
+has(cancelApi, /values\[kLapak\].*lapakId.*values\[kSupplier\].*supplierId/s, 'Cancellation must validate invoice outlet and supplier ownership');
+has(cancelApi, /restored>original/, 'Cancellation must not restore more than the original invoice amount');
+has(cancelApi, /const journal=beginWriteJournal\(\['Konsinyasi','BayarTitipanKaryawan'\]\)/, 'Payment cancellation must journal invoice and payment status changes atomically');
 has(cancelApi, /if \(setoranId\) return \{ success: false, message: 'Sudah masuk rekap setoran\. Hubungi admin untuk koreksi\.' \}/, 'Payments already included in a settlement must not be cancelled by employees');
 
 
