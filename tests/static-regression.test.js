@@ -125,11 +125,11 @@ has(backend, /if \(iTotalSistem < 0 \|\| iPengeluaran < 0\)/, 'Approval must req
 has(backend, /const tunaiDiserahkan=nt;/, 'Admin edits must preserve actual cash and not subtract operating expenses again');
 has(backend, /ns-totalTitipanDibayar-\(nt\+nq\+ntr\+np\)/, 'Admin-edited setoran variance must include supplier payments and operating expenses');
 has(backend, /const uangDisetor = totalTunai;/, 'Employee cash handover must not deduct operating expenses a second time');
-has(backend, /const penerimaanAktual = isSupplierReport \\? 0 : totalTunai \+ qris \+ transfer/, 'Main cash must record actual reported receipts after supplier payments and operating expenses');
+has(backend, /const penerimaanAktual = isSupplierReport \? 0 : totalTunai \+ qris \+ transfer/, 'Main cash must record actual reported receipts after supplier payments and operating expenses');
 
 has(backend, /kategori:'Setoran Lapak Bersih'/, 'Approval must post net settlement cash as a single inflow');
 if (/kategori:'Pembayaran Titipan Supplier'/.test(backend)) throw new Error('Supplier payments must not create main-cash outflow entries');
-has(backend, /const penerimaanAktual = isSupplierReport \\? 0 : totalTunai \+ qris \+ transfer/, 'Operating expenses must already be reflected in actual reported receipts and not deducted twice');
+has(backend, /const penerimaanAktual = isSupplierReport \? 0 : totalTunai \+ qris \+ transfer/, 'Operating expenses must already be reflected in actual reported receipts and not deducted twice');
 has(frontend, /data-f="metode"/, 'Supplier payment form must allow choosing the actual payment method');
 has(frontend, /QRIS/, 'Frontend must display QRIS as a payment method');
 has(frontend, /Tunai yang diserahkan karyawan/, 'Frontend must show net cash handed over by employee');
@@ -196,7 +196,7 @@ const approveStart = backend.indexOf('function apiApproveSetoran(');
 const approveEnd = backend.indexOf('\nfunction ', approveStart + 10);
 const approveCode = backend.slice(approveStart, approveEnd);
 has(approveCode, /totalSistem/, 'Setoran approval must use gross system sales as the sales basis');
-has(approveCode, /const penerimaanAktual = isSupplierReport \\? 0 : totalTunai \+ qris \+ transfer/, 'Main cash must start from actual received totals, not reconstructed system profit');
+has(approveCode, /const penerimaanAktual = isSupplierReport \? 0 : totalTunai \+ qris \+ transfer/, 'Main cash must start from actual received totals, not reconstructed system profit');
 if (/totalPenjualan\s*-\s*totalPembayaranSupplier/.test(approveCode)) throw new Error('Cash approval must not reconstruct actual receipts by deducting supplier payments again');
 if (/hasHeaders\(kasSheet, \['id','tanggal','keterangan','tipe','kategori','nominal','saldo'\]\)/.test(supplierPayCode + approveCode)) throw new Error('Optional Kas category must not block supplier payment or setoran approval');
 has(frontend, /Penerimaan belum diisi/, 'Employee rekap must clearly warn when sales exist but all payment channels are zero');
@@ -405,7 +405,7 @@ has(frontend, /Profit Kotor/, 'Report UI must explicitly label gross profit');
 
 
 // Cash ledger must record actual reported receipts, not reconstruct expected sales proceeds.
-has(backend, /const penerimaanAktual = isSupplierReport \\? 0 : totalTunai \+ qris \+ transfer/, 'Cash approval must use actual cash, QRIS, and transfer received');
+has(backend, /const penerimaanAktual = isSupplierReport \? 0 : totalTunai \+ qris \+ transfer/, 'Cash approval must use actual cash, QRIS, and transfer received');
 has(backend, /nominal:penerimaanAktual/, 'Cash ledger inflow must equal the actual reported receipts');
 has(backend, /expectedSetoran:\s*penerimaanAktual/, 'Approval notification must show the actual settlement receipt');
 has(backend, /selisih = totalPenjualanUntukSelisih - totalTitipanDibayar - \(totalTunai \+ totalQris \+ totalTransfer \+ totalPengeluaran\)/, 'Settlement variance must remain visible against sales, supplier payments, receipts, and expenses');
