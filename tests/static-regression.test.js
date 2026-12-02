@@ -47,7 +47,7 @@ has(frontend, /const all = S\.kas \|\| \[\]/, 'Buku Kas pagination must use the 
 has(backend, /metode:k\.metode \|\|/, 'Dashboard recent cash transactions must expose payment method with legacy fallback');
 assert.ok(backend.includes("match(/\\\\[(Tunai|QRIS|Transfer)\\\\]\\\\s*$/i)"), 'Dashboard legacy payment method parser must match bracketed methods');
 has(backend, /DRAFT_REKAP\|/, 'Draft marker must be present in backend');
-assert.doesNotMatch(frontend, /prepare-rekap-draft/, 'Main recap must not require a separate supplier draft action');
+has(frontend, /data-act="submit-rekap"/, 'Main recap submit remains available alongside optional supplier preparation');
 has(frontend, /data-drop-search/, 'Frontend must include product search');
 assert.ok(styles.includes('.list-item[hidden]{display:none!important}'), 'Filtered catalog rows must be hidden even when list-item uses display:flex');
 // Catalog live-search regression guards.
@@ -258,16 +258,16 @@ has(backend, /qtySisa = hasDetail \? \(Number\(detail\.qtySisa\) \|\| 0\) : Math
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !String\(k\.catatan \|\| ''\)\.startsWith\('DRAFT_REKAP\|'/, 'Draft stock corrections must be made in the main recap form, not the payment modal');
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
-has(frontend, /Tagihan supplier dibuat otomatis/, 'Daily report must create supplier invoices automatically without requiring supplier-by-supplier preparation');
-has(frontend, /Tidak perlu mengisi atau menyiapkan supplier satu per satu/, 'Supplier-by-supplier preparation must not be required to submit the main report');
+has(frontend, /Laporan Sisa per Supplier/, 'Daily recap must provide the optional per-supplier preparation section');
+has(frontend, /Siapkan laporan supplier satu per satu/, 'Supplier preparation guidance must explain that suppliers can be handled independently');
 has(frontend, /const pengeluaranTotal = \$\$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must collect all expense rows before confirmation');
 assert.doesNotMatch(frontend, /const pengeluaranTotal = \$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must not call reduce on a single DOM element');
 has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/, 'All recap items must be retained and sorted with supplier consignment cakes first');
 has(frontend, /\$\{rekapItems\.map\(it =>/, 'Recap must render the full sorted distribution list');
 has(backend, /Supplier boleh dibayar setelah laporan dikirim/, 'Backend must permit reporting before supplier payment is completed');
 has(backend, /status:'Pending'/, 'Unpaid supplier invoices created during report submission must remain pending');
-assert.doesNotMatch(frontend, /data-act="prepare-rekap-(?:supplier|draft)"/, 'Main recap must not require or offer supplier-by-supplier preparation');
-assert.doesNotMatch(frontend, /function prepareRekapDraft\(/, 'Main recap must not rely on a separate supplier preparation step');
+has(frontend, /data-act="prepare-rekap-supplier"/, 'Main recap must offer per-supplier preparation controls');
+has(frontend, /function prepareRekapDraft\(supplierId\)/, 'Supplier draft preparation remains a separate optional action');
 has(frontend, /total - totalTitipan - \(tunai \+ qris \+ transfer \+ pengeluaran\)/, 'Employee preview must use the same reconciliation formula as backend');
 
 
