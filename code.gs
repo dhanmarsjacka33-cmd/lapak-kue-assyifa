@@ -2362,8 +2362,13 @@ function apiSubmitRekap(token, payload) {
     const setoranHariIni = getSheetData('Setoran').filter(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId));
     if (setoranHariIni.some(isDailySetoran_)) return {success:false,message:'Rekap harian sudah dikirim.'};
     const supplierRowsHariIni = setoranHariIni.filter(isSupplierSetoran_);
-    const supplierRowsAktif = supplierRowsHariIni.filter(x => normalizeSetoranStatus(x.status) !== 'rejected');
     const supplierIdSudahDikirim = {}; supplierRowsHariIni.forEach(x => { supplierIdSudahDikirim[String(x.supplierId)] = true; });
+    const latestSupplierReportById = {};
+    supplierRowsHariIni.forEach(x => { latestSupplierReportById[String(x.supplierId)] = x; });
+    const latestSupplierReports = Object.keys(latestSupplierReportById).map(id => latestSupplierReportById[id]);
+    const rejectedSupplierReports = latestSupplierReports.filter(x => normalizeSetoranStatus(x.status) === 'rejected');
+    if (rejectedSupplierReports.length) return {success:false,message:'Laporan supplier ' + (rejectedSupplierReports.map(x => x.supplierNama || x.supplierId).join(', ')) + ' ditolak. Kirim ulang laporan supplier tersebut sebelum mengirim rekap harian.'};
+    const supplierRowsAktif = latestSupplierReports;
     for (const it of items) { const k = katMap[String(it.katalogId)]; if (k && supplierIdSudahDikirim[String(k.supplierId)]) return {success:false,message:'Produk supplier yang sudah dikirim terpisah tidak boleh masuk lagi ke rekap harian.'}; }
     const linkedSupplierIds = {}; supplierRowsAktif.forEach(x => { linkedSupplierIds[String(x.id)] = true; });
     const allRelevantPayments = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active' && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)] || linkedSupplierIds[String(b.setoranId)]));
