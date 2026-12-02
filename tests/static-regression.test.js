@@ -141,7 +141,7 @@ if (/data-f="uangDisetor"/.test(frontend)) throw new Error('Admin edit form must
 // Carry-over visibility must match the backend's all-unlinked-payment calculation.
 has(backend, /formatDate\(b\.tanggal\) === tgl \|\| !b\.setoranId/, 'Employee summary must include older unlinked supplier payments');
 has(backend, /tanggal: formatDate\(b\.tanggal\)/, 'Supplier payment history must expose payment date');
-has(frontend, /filter\(x => !x\.setoranId\)/, 'Employee summary must identify supplier payments not yet linked to a settlement');
+has(frontend, /filter\(x => !x\.setoranId \|\| supplierReportIds\.has\(String\(x\.setoranId\)\)\)/, 'Employee summary must include unlinked and newly submitted supplier payments without double counting');
 has(frontend, /const tunaiDiserahkan = tunai;/, 'Cash handover preview must preserve the actual cash amount entered by the employee');
 has(frontend, /Belum tertaut ke laporan setoran/, 'Unlinked supplier payments must be labeled as informational history, not a future deduction');
 
