@@ -441,7 +441,7 @@ has(frontend, /function tabAbsensiHariIni\(compact = false\)/, 'Standalone atten
 // Supplier billing and payment history are presented together without removing the legacy route.
 has(frontend, /html \+= tabRiwayatBayarSupplier\(true\)/, 'Supplier billing page must include payment history');
 has(frontend, /function tabRiwayatBayarSupplier\(compact = false\)/, 'Legacy supplier payment history route must remain available');
-has(frontend, /cached\('getRiwayatBayarSupplier',[\s\S]*?riwayatBayarSupplier\)/, 'Supplier page must load payment history data');
+has(frontend, /cached\('getRiwayatBayarSupplier'.*?'riwayatBayarSupplier'\)/, 'Supplier page must load payment history data');
 
 has(backend, /function ensureHeadersNonDestructive\(sheet, required\)/, 'Legacy Setoran headers must be extended without shifting historical columns');
 has(backend, /ensureHeadersNonDestructive\(setoranSheet, requiredSetoran\)/, 'Daily submit must safely append missing Setoran headers before writing');
