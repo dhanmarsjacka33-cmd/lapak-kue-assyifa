@@ -4570,6 +4570,9 @@ function apiGetRiwayatBayarSupplier(token, filter) {
   getSheetData('Konsinyasi').forEach(k => {
     if (k.status !== 'Bayar') return;
     const kasId = String(k.kasId || '');
+    // Legacy admin history is shown only for records linked to a real Kas row.
+    // New admin payments and employee payments are read from their dedicated books.
+    if (!kasId) return;
     const key = kasId + '_' + String(k.supplierId);
     if (!grouped[key]) grouped[key] = { historyKey: key, kasId: k.kasId || '', supplierId: k.supplierId, supplierNama: supMap[k.supplierId] || k.supplierId, bayarAt: k.bayarAt instanceof Date ? Utilities.formatDate(k.bayarAt, Session.getScriptTimeZone(), 'dd MMM yyyy HH:mm') : String(k.bayarAt || ''), bayarBy: k.bayarBy || '', metode: (kasMap[kasId] || {}).metode || ((String((kasMap[kasId] || {}).keterangan || '').match(/\\[(Tunai|QRIS|Transfer)\\]\\s*$/i) || [])[1] || ''), total: 0, count: 0, detailAvailable: !!kasId, items: [] };
     const entry = grouped[key];
