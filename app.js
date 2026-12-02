@@ -630,9 +630,18 @@ function renderSupplierDraftButtons(d) {
     const id = String(x.supplierId);
     if (!groups.has(id)) groups.set(id, String(x.supplierNama || id));
   });
-  return Array.from(groups.entries()).map(([id,nama]) =>
-    '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">Kirim Laporan ' + esc(nama) + '</button>'
-  ).join('');
+  const reports = d.supplierReports || [];
+  return Array.from(groups.entries()).map(([id,nama]) => {
+    const report = reports.find(x => String(x.supplierId) === id);
+    if (report && report.status === 'pending') {
+      return '<button class="btn btn-success btn-block btn-sm mb-2" disabled>Menunggu Pemeriksaan Admin · ' + esc(nama) + '</button>';
+    }
+    if (report && report.status === 'approved') {
+      return '<button class="btn btn-ghost btn-block btn-sm mb-2" disabled>Sudah Disetujui Admin · ' + esc(nama) + '</button>';
+    }
+    const label = report && report.status === 'rejected' ? 'Kirim Ulang Laporan ' : 'Kirim Laporan ';
+    return '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">' + label + esc(nama) + '</button>';
+  }).join('');
 }
 
 function renderRekapForm(d) {
@@ -667,9 +676,8 @@ function renderRekapForm(d) {
         </div>`).join('')}
       <div class="card-flat" style="padding:12px;margin-top:12px;background:var(--amber-50);border:1px solid rgba(245,158,11,.3)">
         <p class="text-sm font-semibold mb-1">Laporan Sisa per Supplier</p>
-        <p class="text-xs text-gray mb-2">Siapkan laporan supplier satu per satu. Supplier lain yang belum selesai tidak menghalangi. Pembayaran boleh menyusul dan menjadi saldo kewajiban lapak.</p>
+        <p class="text-xs text-gray mb-2">Kirim laporan satu supplier setiap kali. Setiap supplier masuk ke antrean pemeriksaan Admin secara terpisah. Pembayaran boleh menyusul dan tetap tercatat sebagai kewajiban lapak.</p>
         ${renderSupplierDraftButtons(d)}
-        <button class="btn btn-ghost btn-block btn-sm" data-act="prepare-rekap-draft">Siapkan Semua Supplier</button>
       </div>
       <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:10px">
         <p class="text-xs font-semibold mb-2">Pengeluaran Lapak (opsional)</p>
@@ -826,18 +834,14 @@ function tabSetoran() {
     <h3 class="card-title">${ico('inbox')} Menunggu Pemeriksaan (${pending.length})</h3>`;
   if (!pending.length) html += '<div class="empty">' + ico('check','ico') + '<p>Tidak ada setoran pending</p></div>';
   else html += pending.map(s => {
-    const status = s.selisih === 0 ? 'Match' : s.selisih > 0 ? 'Shortage' : 'Overage';
-    const cls = s.selisih === 0 ? 'badge-success' : s.selisih > 0 ? 'badge-danger' : 'badge-blue';
-    return `<div class="card"><div class="row-between mb-3"><div><strong>${esc(s.lapakId)}</strong><div class="text-xs text-gray">${esc(s.tanggal)}</div></div><span class="badge ${cls}">${status}</span></div>
-        <div class="card-flat" style="padding:12px;font-size:13px">
-          <div class="row-between"><span class="text-gray">Penjualan</span><strong>${fmtRp(s.totalSistem)}</strong></div>
-          <div class="row-between text-gray"><span>Tunai</span><span>${fmtRp(s.totalTunai)}</span></div>
-          <div class="row-between text-gray"><span>QRIS</span><span>${fmtRp(s.totalQris)}</span></div><div class="row-between text-gray"><span>Transfer</span><span>${fmtRp(s.totalTransfer || 0)}</span></div>
-          <div class="row-between text-red"><span>Pengeluaran operasional</span><span>- ${fmtRp(s.pengeluaran)}</span></div>
-          <div class="row-between text-gray"><span>Pembayaran supplier (termasuk tagihan sebelumnya)</span><span>- ${fmtRp(s.totalTitipan)}</span></div>
-          <div class="row-between text-gray"><span>Tunai diserahkan karyawan</span><span>${fmtRp(s.uangDisetor)}</span></div>
-          <div class="row-between text-green font-bold" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span>Total penerimaan Owner</span><span>${fmtRp(s.expectedSetoran)}</span></div>
-        </div>
+    const supplierReport = s.jenisLaporan === 'supplier';
+    const status = supplierReport ? 'Laporan Supplier' : s.selisih === 0 ? 'Match' : s.selisih > 0 ? 'Shortage' : 'Overage';
+    const cls = supplierReport ? 'badge-blue' : s.selisih === 0 ? 'badge-success' : s.selisih > 0 ? 'badge-danger' : 'badge-blue';
+    const financeHtml = supplierReport
+      ? '<div class="row-between"><span class="text-gray">Penjualan ' + esc(s.supplierNama || 'Supplier') + '</span><strong>' + fmtRp(s.totalSistem) + '</strong></div><div class="row-between text-gray"><span>Pembayaran supplier terkait</span><span>' + fmtRp(s.totalTitipan) + '</span></div><div class="alert alert-info text-xs mt-2">Laporan ini hanya memuat penjualan supplier. Tunai, QRIS, transfer, dan pengeluaran harian dicatat satu kali pada rekap harian.</div>'
+      : '<div class="row-between"><span class="text-gray">Penjualan item yang belum dilaporkan per supplier</span><strong>' + fmtRp(s.totalSistem) + '</strong></div><div class="row-between text-gray"><span>Tunai</span><span>' + fmtRp(s.totalTunai) + '</span></div><div class="row-between text-gray"><span>QRIS</span><span>' + fmtRp(s.totalQris) + '</span></div><div class="row-between text-gray"><span>Transfer</span><span>' + fmtRp(s.totalTransfer || 0) + '</span></div><div class="row-between text-red"><span>Pengeluaran operasional</span><span>- ' + fmtRp(s.pengeluaran) + '</span></div><div class="row-between text-gray"><span>Pembayaran supplier (termasuk tagihan sebelumnya)</span><span>- ' + fmtRp(s.totalTitipan) + '</span></div><div class="row-between text-gray"><span>Tunai diserahkan karyawan</span><span>' + fmtRp(s.uangDisetor) + '</span></div><div class="row-between text-green font-bold" style="border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px"><span>Total penerimaan Owner</span><span>' + fmtRp(s.expectedSetoran) + '</span></div>';
+    return `<div class="card"><div class="row-between mb-3"><div><strong>${supplierReport ? 'Laporan Supplier · ' + esc(s.supplierNama || s.supplierId) : esc(s.lapakId)}</strong><div class="text-xs text-gray">${esc(s.tanggal)} · ${esc(s.lapakId)}</div></div><span class="badge ${cls}">${status}</span></div>
+        <div class="card-flat" style="padding:12px;font-size:13px">${financeHtml}</div>
         <div class="row mt-3" style="gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" data-act="detail-setoran" data-id="${esc(s.id)}">${ico('eye','ico-sm')}</button><button class="btn btn-ghost btn-sm" data-act="edit-setoran" data-id="${esc(s.id)}">${ico('edit','ico-sm')}</button><button class="btn btn-ghost btn-sm" data-act="cetak-struk" data-id="${esc(s.id)}">${ico('print','ico-sm')}</button><button class="btn btn-danger btn-sm" style="flex:1" data-act="reject" data-id="${esc(s.id)}">Tolak Setoran</button><button class="btn btn-success btn-sm" style="flex:1" data-act="approve" data-id="${esc(s.id)}">Terima Setoran</button></div>
       </div>`;
   }).join('');
@@ -2166,30 +2170,42 @@ async function karyawanEditDrop() {
   finally { if (button && button.isConnected) { button.disabled = false; button.textContent = 'Simpan Perubahan'; } }
 }
 
-async function prepareRekapDraft(supplierId) {
+async async function prepareRekapDraft(supplierId) {
   if (S.submitting) return;
   const d = S.karyawan;
   if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) return toast('Data drop belum tersedia.', 'error');
-  const selected = supplierId ? d.distribusi.filter(x => String(x.supplierId) === String(supplierId) && x.tipeTransaksi === 'TitipJual') : d.distribusi.filter(x => x.tipeTransaksi === 'TitipJual');
+  const selected = d.distribusi.filter(x => String(x.supplierId) === String(supplierId) && x.tipeTransaksi === 'TitipJual');
   if (!selected.length) return toast('Tidak ada produk titip jual untuk supplier ini.', 'error');
-  const items = selected.map(x => ({ katalogId:x.katalogId, qtySisa:Math.max(0, Math.min(Number(S.rekap[x.katalogId])||0, Number(x.qtyDrop)||0)) }));
+  const items = selected.map(x => ({
+    katalogId:x.katalogId,
+    qtySisa:Math.max(0, Math.min(Number(S.rekap[x.katalogId]) || 0, Number(x.qtyDrop) || 0))
+  }));
   S.submitting = true; showLoader();
   try {
-    const r = await api('saveRekapDraft', {token:S.token, payload:{tanggal:d.tanggal,items}});
-    toast(r.message || 'Laporan supplier disiapkan.', r.success ? 'success' : 'error');
-    if (r.success) {
-      const [titipan] = await Promise.all([api('getTitipanKaryawan',{token:S.token}),reloadKaryawan()]);
-      S.titipanKaryawan = titipan || {pending:[],sudahBayar:[]};
-      if (S.tab === 'titipan') updateKaryawanBody(); else render();
+    const draft = await api('saveRekapDraft', {token:S.token, payload:{tanggal:d.tanggal,items}});
+    if (!draft || !draft.success) {
+      toast((draft && draft.message) || 'Draft tagihan supplier gagal disiapkan.', 'error');
+      return;
     }
-  } catch(e) { toast(e.message,'error'); }
-  finally { hideLoader(); S.submitting = false; }
+    const r = await api('submitSupplierRekap', {token:S.token, payload:{tanggal:d.tanggal,supplierId:String(supplierId),items}});
+    toast(r.message || 'Laporan supplier dikirim.', r.success ? 'success' : 'error');
+    if (r.success) {
+      await reloadKaryawan();
+      render();
+    }
+  } catch(e) {
+    toast(e.message,'error');
+  } finally {
+    hideLoader();
+    S.submitting = false;
+  }
 }
 
 async function doSubmitRekap() {
   if (S.submitting) return;
   const d = S.karyawan;
-  const items = d.distribusi.map(x => ({ katalogId: x.katalogId, qtySisa: S.rekap[x.katalogId] || 0 }));
+  const sentSupplierIds = new Set((d.supplierReports || []).filter(r => r.status === 'pending' || r.status === 'approved').map(r => String(r.supplierId)));
+  const items = d.distribusi.filter(x => !(x.tipeTransaksi === 'TitipJual' && sentSupplierIds.has(String(x.supplierId)))).map(x => ({ katalogId: x.katalogId, qtySisa: S.rekap[x.katalogId] || 0 }));
   const pengeluaran = [];
   $$('[data-peng-row]').forEach(r => {
     const ketEl = r.querySelector('[data-peng-ket]'), nomEl = r.querySelector('[data-peng-nom]');
@@ -2671,7 +2687,10 @@ async function refreshSetoran() {
   finally { hideLoader(); render(); }
 }
 async function doApprove(id) {
-  const ok = await confirmDlg('Terima Setoran?', 'Uang akan masuk ke Kas Besar.', 'Terima');
+  const selected = (S.setoran || []).find(x => x.id === id);
+  const isSupplier = selected && selected.jenisLaporan === 'supplier';
+  const message = isSupplier ? 'Laporan penjualan supplier ' + (selected.supplierNama || '') + ' akan disetujui. Penerimaan kas harian tetap dicatat terpisah pada rekap harian.' : 'Uang akan masuk ke Kas Besar.';
+  const ok = await confirmDlg('Terima Setoran?', message, 'Terima');
   if (!ok) return;
   const s = (S.setoran || []).find(x => x.id === id);
   const oldStatus = s ? s.status : null;
