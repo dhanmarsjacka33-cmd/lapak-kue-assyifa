@@ -4443,15 +4443,69 @@ function apiEditKonsinyasi(token, id, updates) {
 }
 function apiGetSaldoSupplier(token) {
   requireRole(token, ['admin']);
-  const supMap = {}; getSheetData('Suppliers').forEach(s => supMap[s.id] = s);
+  const supMap = {}; getSheetData('Suppliers').forEach(s => { supMap[String(s.id)] = s; });
   const balanceMap = {};
-  getSheetData('Konsinyasi').forEach(k => {
-    const sid = String(k.supplierId);
-    if (!balanceMap[sid]) balanceMap[sid] = { supplierId: sid, nama: (supMap[sid] || {}).nama || sid, tipeTransaksi: (supMap[sid] || {}).tipeTransaksi || 'BeliPutus', pending: 0, pendingCount: 0, totalDibayar: 0, countDibayar: 0 };
-    if (k.status === 'Pending') { balanceMap[sid].pending += Number(k.utang) || 0; balanceMap[sid].pendingCount++; }
-    else if (k.status === 'Bayar') { balanceMap[sid].totalDibayar += Number(k.utang) || 0; balanceMap[sid].countDibayar++; }
+  Object.keys(supMap).forEach(sid => {
+    balanceMap[sid] = {
+      supplierId:sid,
+      nama:supMap[sid].nama || sid,
+      tipeTransaksi:supMap[sid].tipeTransaksi || 'BeliPutus',
+      pending:0,
+      pendingCount:0,
+      totalDibayar:0,
+      countDibayar:0
+    };
   });
-  return Object.values(balanceMap).sort((a, b) => b.pending - a.pending);
+
+  // Saldo tagihan aktif dihitung dari sisa utang invoice.
+  // Pembayaran dibaca dari buku pembayarannya, bukan dari status invoice,
+  // supaya pembayaran sebagian maupun lunas tidak hilang atau dihitung ganda.
+  getSheetData('Konsinyasi').forEach(k => {
+    const sid=String(k.supplierId || '');
+    if (!balanceMap[sid]) {
+      balanceMap[sid]={supplierId:sid,nama:supMap[sid] ? supMap[sid].nama : sid,tipeTransaksi:(supMap[sid]||{}).tipeTransaksi||'BeliPutus',pending:0,pendingCount:0,totalDibayar:0,countDibayar:0};
+    }
+    if (String(k.status) === 'Pending') {
+      balanceMap[sid].pending += Math.max(0,Number(k.utang)||0);
+      if ((Number(k.utang)||0) > 0) balanceMap[sid].pendingCount++;
+    }
+  });
+
+  // Pembayaran oleh karyawan: satu baris per transaksi, termasuk pembayaran sebagian.
+  getSheetData('BayarTitipanKaryawan').forEach(p => {
+    if (String(p.status || 'Active') !== 'Active') return;
+    const sid=String(p.supplierId || '');
+    if (!balanceMap[sid]) return;
+    const amount=Number(p.totalBayar)||0;
+    if (amount<=0) return;
+    balanceMap[sid].totalDibayar += amount;
+    balanceMap[sid].countDibayar++;
+  });
+
+  // Pembayaran admin pada buku khusus (tidak melalui Kas Besar).
+  getSheetData('PembayaranSupplierAdmin').forEach(p => {
+    if (String(p.status || 'Active') !== 'Active') return;
+    const sid=String(p.supplierId || '');
+    if (!balanceMap[sid]) return;
+    const amount=Number(p.totalBayar)||0;
+    if (amount<=0) return;
+    balanceMap[sid].totalDibayar += amount;
+    balanceMap[sid].countDibayar++;
+  });
+
+  // Pembayaran admin versi lama tetap dihitung dari invoice yang punya ID Kas.
+  // Baris baru tanpa kasId tidak ikut bagian ini, sehingga tidak menggandakan buku khusus.
+  getSheetData('Konsinyasi').forEach(k => {
+    if (String(k.status) !== 'Bayar' || !String(k.kasId || '')) return;
+    const sid=String(k.supplierId || '');
+    if (!balanceMap[sid]) return;
+    const amount=Number(k.utang)||0;
+    if (amount<=0) return;
+    balanceMap[sid].totalDibayar += amount;
+    balanceMap[sid].countDibayar++;
+  });
+
+  return Object.values(balanceMap).sort((a,b)=>b.pending-a.pending);
 }
 function getOrCreatePembayaranSupplierAdminSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
