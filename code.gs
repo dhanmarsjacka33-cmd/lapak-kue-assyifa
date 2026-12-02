@@ -1862,7 +1862,9 @@ function apiGetKaryawanDashboard(token) {
   const locked = nowHour() >= CONFIG.TIME_LOCK_HOUR || isPeriodeLocked(tgl);
   const setoranHariIni = getSheetData('Setoran').filter(s => formatDate(s.tanggal) === tgl && String(s.lapakId) === String(sess.lapakId));
   const sudahSubmit = setoranHariIni.some(isDailySetoran_);
-  const supplierReports = setoranHariIni.filter(isSupplierSetoran_).map(s => ({ id:s.id, supplierId:String(s.supplierId || ''), supplierNama:s.supplierNama || '', status:normalizeSetoranStatus(s.status) }));
+  const supplierReportMap = {};
+  setoranHariIni.filter(isSupplierSetoran_).forEach(s => { supplierReportMap[String(s.supplierId)] = { id:s.id, supplierId:String(s.supplierId || ''), supplierNama:s.supplierNama || '', status:normalizeSetoranStatus(s.status) }; });
+  const supplierReports = Object.keys(supplierReportMap).map(id => supplierReportMap[id]);
   const lapak = getSheetData('Lapak').find(l => l.id === sess.lapakId) || {};
   const absensiKaryawan = apiAbsensiHariIni(token);
   // v5.11 — Feature A: Titipan SELALU ditampilkan (bisa bayar kapan saja)
@@ -1884,7 +1886,7 @@ function apiGetMyPayrollSummary(token, bulan) {
   const user = getSheetData('Users').find(u => String(u.id) === String(sess.id));
   if (!user) return { success:false, message:'Data karyawan tidak ditemukan.' };
   const lapakMap = {}; getSheetData('Lapak').forEach(l => lapakMap[String(l.id)] = l);
-  const setoran = getSheetData('Setoran').filter(s => formatDate(s.tanggal).indexOf(bulan) === 0 && String(s.userId) === String(sess.id));
+  const setoran = getSheetData('Setoran').filter(s => isDailySetoran_(s) && formatDate(s.tanggal).indexOf(bulan) === 0 && String(s.userId) === String(sess.id));
   const absensi = getSheetData('AbsensiKaryawan').filter(a => formatDate(a.tanggal).indexOf(bulan) === 0 && String(a.userId) === String(sess.id));
   const bonusAntar = getSheetData('BonusAntar').filter(b => formatDate(b.tanggal).indexOf(bulan) === 0 && String(b.userId) === String(sess.id));
   const bonusAntarKas = getSheetData('Kas').filter(k => formatDate(k.tanggal).indexOf(bulan) === 0 && String(k.kategori || '').toLocaleLowerCase('id-ID') === 'bonus antar' && k.tipe === 'Keluar' && String(k.userId) === String(sess.id));
@@ -2202,7 +2204,7 @@ function apiSubmitSupplierRekap(token, payload) {
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(CONFIG.LOCK_TIMEOUT))return {success:false,message:'Sistem sibuk. Coba lagi.'};
   try {
-    _clearSheetCache('Setoran'); _clearSheetCache('Konsinyasi'); _clearSheetCache('BayarTitipanKaryawan');
+    _clearSheetCache('Setoran'); _clearSheetCache('SetoranDetail'); _clearSheetCache('Konsinyasi'); _clearSheetCache('BayarTitipanKaryawan');
     const allSetoran=getSheetData('Setoran');
     if(allSetoran.some(s=>formatDate(s.tanggal)===tgl&&String(s.lapakId)===String(sess.lapakId)&&isDailySetoran_(s)))return {success:false,message:'Rekap harian sudah dikirim. Laporan supplier tidak dapat ditambahkan.'};
     if(allSetoran.some(s=>isSupplierSetoran_(s)&&formatDate(s.tanggal)===tgl&&String(s.lapakId)===String(sess.lapakId)&&String(s.supplierId)===supplierId&&normalizeSetoranStatus(s.status)!=='rejected'))return {success:false,message:'Laporan supplier ini sudah berada di antrean Admin atau sudah disetujui.'};
@@ -2226,6 +2228,10 @@ function apiSubmitSupplierRekap(token, payload) {
     }
     const setoranId='SS'+Utilities.getUuid().slice(0,8).toUpperCase()+Date.now(), rejectedIds=getRejectedSetoranIdMap_(sess.lapakId);
     const payments=getSheetData('BayarTitipanKaryawan').filter(b=>String(b.lapakId)===String(sess.lapakId)&&String(b.supplierId)===supplierId&&String(b.status||'Active')==='Active'&&(!b.setoranId||b.setoranId===''||rejectedIds[String(b.setoranId)]));
+    const previousRejectedRows=allSetoran.filter(s=>isSupplierSetoran_(s)&&formatDate(s.tanggal)===tgl&&String(s.lapakId)===String(sess.lapakId)&&String(s.supplierId)===supplierId&&normalizeSetoranStatus(s.status)==='rejected');
+    const previousRejected=previousRejectedRows.length?previousRejectedRows[previousRejectedRows.length-1]:null;
+    const previousQtyByCatalog={};
+    if(previousRejected) getSheetData('SetoranDetail').filter(d=>String(d.setoranId)===String(previousRejected.id)).forEach(d=>{previousQtyByCatalog[String(d.katalogId)]=Number(d.qtyLaku)||0;});
     const journal=beginWriteJournal(['Setoran','SetoranDetail','Konsinyasi','BayarTitipanKaryawan','KartuStok']);
     try{
       appendObjectsByHeaders(setoranSheet,[{id:setoranId,tanggal:tgl,lapakId:sess.lapakId,userId:sess.id,totalTunai:0,totalQris:0,totalTransfer:0,totalSistem,pengeluaran:0,expectedSetoran:0,uangDisetor:0,selisih:0,status:'pending',jenisLaporan:'supplier',supplierId,supplierNama:supplier.nama||supplierId,approvedAt:'',approvedBy:'',catatan:'Laporan supplier: '+(supplier.nama||supplierId),editHistory:'',locked:false,lapak:sess.lapakId,totalCash:0}]);
@@ -2247,7 +2253,11 @@ function apiSubmitSupplierRekap(token, payload) {
         const paymentData=bayarSheet.getDataRange().getValues(), ph=paymentData[0].map(x=>String(x).trim()), piId=ph.indexOf('id'), piSetoran=ph.indexOf('setoranId');
         payments.forEach(p=>{for(let r=1;r<paymentData.length;r++)if(String(paymentData[r][piId])===String(p.id)){if(piSetoran>=0)journalSetValue(journal,bayarSheet,r+1,piSetoran+1,setoranId);break;}});
       }
-      details.forEach(d=>{if(d.qtyLaku>0)catatKartuStok(d.katalogId,sess.lapakId,'Terjual',0,d.qtyLaku,setoranId,'Laku · '+(supplier.nama||supplierId));});
+      details.forEach(d=>{
+        const previousQty=Number(previousQtyByCatalog[d.katalogId])||0, delta=d.qtyLaku-previousQty;
+        if(delta>0)catatKartuStok(d.katalogId,sess.lapakId,'Terjual',0,delta,setoranId,'Laku · '+(supplier.nama||supplierId));
+        else if(delta<0)catatKartuStok(d.katalogId,sess.lapakId,'Koreksi Laporan Supplier',Math.abs(delta),0,setoranId,'Koreksi dari laporan ditolak · '+(supplier.nama||supplierId));
+      });
     }catch(e){
       try{rollbackWriteJournal(journal);}catch(re){return {success:false,message:'Laporan gagal dan pemulihan otomatis perlu pemeriksaan admin: '+e.message+' | '+re.message};}
       _clearSheetCache(); return {success:false,message:'Laporan supplier tidak tersimpan. Perubahan dibatalkan: '+e.message};
@@ -2351,8 +2361,9 @@ function apiSubmitRekap(token, payload) {
     bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) && String(b.status || 'Active') === 'Active');
     const setoranHariIni = getSheetData('Setoran').filter(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId));
     if (setoranHariIni.some(isDailySetoran_)) return {success:false,message:'Rekap harian sudah dikirim.'};
-    const supplierRowsAktif = setoranHariIni.filter(x => isSupplierSetoran_(x) && normalizeSetoranStatus(x.status) !== 'rejected');
-    const supplierIdSudahDikirim = {}; supplierRowsAktif.forEach(x => { supplierIdSudahDikirim[String(x.supplierId)] = true; });
+    const supplierRowsHariIni = setoranHariIni.filter(isSupplierSetoran_);
+    const supplierRowsAktif = supplierRowsHariIni.filter(x => normalizeSetoranStatus(x.status) !== 'rejected');
+    const supplierIdSudahDikirim = {}; supplierRowsHariIni.forEach(x => { supplierIdSudahDikirim[String(x.supplierId)] = true; });
     for (const it of items) { const k = katMap[String(it.katalogId)]; if (k && supplierIdSudahDikirim[String(k.supplierId)]) return {success:false,message:'Produk supplier yang sudah dikirim terpisah tidak boleh masuk lagi ke rekap harian.'}; }
     const linkedSupplierIds = {}; supplierRowsAktif.forEach(x => { linkedSupplierIds[String(x.id)] = true; });
     const allRelevantPayments = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active' && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)] || linkedSupplierIds[String(b.setoranId)]));
