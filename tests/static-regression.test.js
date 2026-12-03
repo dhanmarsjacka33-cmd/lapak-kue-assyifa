@@ -475,6 +475,10 @@ has(frontend, /t\.name === 'transfer'.*updateSummary\(\)/, 'Transfer receipt inp
 has(frontend, /style="color:#1d4ed8"/, 'Empty receipt guidance must be informational rather than shown as an error');
 
 
+// Reset function must run from the Apps Script editor without Spreadsheet UI dependency.
+has(backend, /function resetDataTransaksiProduksi\(\)[\s\S]*?Spreadsheet\.getActiveSpreadsheet\(\)[\s\S]*?Logger\.log\('Target reset transaksi:/,
+  'Production transaction reset must run from the Apps Script editor without SpreadsheetApp.getUi');
+
 // Legacy approval compatibility: migration must include audit columns and run on the approval path.
 has(backend, /Setoran: \[[^\]]*'approvedAt','approvedBy'/,
   'Legacy Setoran migration must add the approval audit columns required by apiApproveSetoran');
@@ -488,7 +492,7 @@ has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSc
   'Opening the admin setoran queue must migrate the schema before reading records');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
-has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.18', backendVersion: '5\.18', setoranSchemaVersion: 4 \}\); \}/,
+has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.19', backendVersion: '5\.19', setoranSchemaVersion: 4 \}\); \}/,
   'Backend GET health response must expose the deployed Setoran schema version');
 
 

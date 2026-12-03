@@ -1,5 +1,5 @@
 /**
- * Kue As-Syifa POS v5.18 — Backend
+ * Kue As-Syifa POS v5.19 — Backend
  * v5.18: Persetujuan setoran memigrasikan kolom audit legacy sebelum memproses transaksi.
  */
 
@@ -26,7 +26,7 @@ function _clearSheetCache(name) { if (name) { delete __sheetCache[name]; return;
 // ============================================================
 //  ENTRY
 // ============================================================
-function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.18', backendVersion: '5.18', setoranSchemaVersion: 4 }); }
+function doGet() { return json({ ok: true, message: 'Kue As-Syifa v5.19', backendVersion: '5.19', setoranSchemaVersion: 4 }); }
 
 function doPost(e) {
   try {
@@ -325,8 +325,14 @@ function seedIfEmpty(name, rows) {
  * Data master dan pengaturan sengaja tidak masuk daftar.
  */
 function resetDataTransaksiProduksi() {
-  const ui = SpreadsheetApp.getUi();
+  // Eksekusi dari editor Apps Script tidak memiliki konteks Spreadsheet UI.
+  // Pengguna telah memberikan persetujuan eksplisit untuk reset PRODUKSI.
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Spreadsheet aktif tidak ditemukan. Reset dibatalkan.');
+  const activeName = String(ss.getName() || '');
+  if (/test|testing/i.test(activeName)) {
+    throw new Error('Spreadsheet bernama TEST/TESTING. Reset PRODUKSI dibatalkan.');
+  }
   const sheetsToClear = [
     'Distribusi',
     'Absensi',
@@ -356,15 +362,8 @@ function resetDataTransaksiProduksi() {
     'EmailLog'
   ];
 
-  const answer = ui.alert(
-    'KONFIRMASI RESET DATA PRODUKSI',
-    'Spreadsheet aktif: ' + ss.getName() + '\n\n' +
-      'Semua baris transaksi pada ' + sheetsToClear.length + ' sheet akan DIHAPUS PERMANEN.\n' +
-      'Akun, supplier, lapak, katalog, jadwal, harga, template box, dan pengaturan payroll tetap dipertahankan.\n\n' +
-      'Pastikan ini benar-benar Spreadsheet PRODUKSI dan cadangan offline sudah tersedia. Lanjutkan?',
-    ui.ButtonSet.YES_NO
-  );
-  if (answer !== ui.Button.YES) return 'Reset dibatalkan. Tidak ada data yang dihapus.';
+  Logger.log('Target reset transaksi: ' + ss.getName());
+  Logger.log('Jumlah sheet yang akan dikosongkan: ' + sheetsToClear.length);
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(CONFIG.LOCK_TIMEOUT)) throw new Error('Sistem sedang sibuk. Reset dibatalkan; coba lagi nanti.');
