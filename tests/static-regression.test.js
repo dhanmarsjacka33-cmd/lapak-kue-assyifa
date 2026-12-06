@@ -234,7 +234,7 @@ has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash bal
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=9\.4/, 'Main app must request the new frontend asset version');
+has(indexHtml, /app\.js\?v=9\.5/, 'Main app must request the current frontend asset version');
 has(testingHtml, /app\.js\?v=9\.4/, 'Testing page must request the new frontend asset version');
 has(testingHtml, /<script src="app\.js\?v=9\.4" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
 has(serviceWorker, /kueassyifa-v33/, 'Service worker cache must be invalidated for the new release');
