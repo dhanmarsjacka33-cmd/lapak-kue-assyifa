@@ -477,6 +477,7 @@ has(frontend, /style="color:#1d4ed8"/, 'Empty receipt guidance must be informati
 
 // Reset function must run from the Apps Script editor without Spreadsheet UI dependency.
 has(backend, /function resetDataTransaksiProduksi\(\)[\s\S]*?Spreadsheet\.getActiveSpreadsheet\(\)[\s\S]*?Logger\.log\('Target reset transaksi:/,
+has(backend, /function resetDataTransaksiProduksi\(\)[\s\S]*?SpreadsheetApp\.getActiveSpreadsheet\(\)[\s\S]*?Logger\.log\('Target reset transaksi:/,
   'Production transaction reset must run from the Apps Script editor without SpreadsheetApp.getUi');
 
 // Legacy approval compatibility: migration must include audit columns and run on the approval path.
