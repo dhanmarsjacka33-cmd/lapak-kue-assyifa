@@ -508,7 +508,7 @@ has(frontend, /!\['pending','approved'\]\.includes\(String\(x\.report\.status \|
 // Separate per-supplier Setoran submissions and admin review queue.
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Daily recap must show a separate preparation action for each supplier');
 has(frontend, /data-act="prepare-rekap-supplier"/, 'Each Titip Jual supplier must have an individual send-report action');
-has(frontend, /const label = report && report.status === 'rejected' \? 'Kirim Ulang Laporan ' : 'Kirim Laporan '/, 'Rejected supplier reports must be resubmittable while pending/approved reports are locked');
+has(frontend, /const label = report && String\(report\.status\)\.toLowerCase\(\) === 'rejected' \? 'Kirim Ulang Laporan ' : 'Kirim Laporan '/, 'Rejected supplier reports must be resubmittable while pending/approved reports are locked');
 has(frontend, /function prepareRekapDraft\(supplierId\)[\s\S]*?prepareAndSubmitSupplierReport_\(d, supplierId\)/, 'Individual supplier action must use the shared draft-then-submit helper');
 has(frontend, /if \(a === 'prepare-rekap-supplier'\) return prepareRekapDraft\(id\)/, 'Supplier action must pass the selected supplier ID');
 has(backend, /saveRekapDraft: p => apiSaveRekapDraft\(p\.token, p\.payload\)/, 'Supplier draft endpoint must remain connected');
