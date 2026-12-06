@@ -503,7 +503,7 @@ has(frontend, /function prepareAndSubmitSupplierReport_\(d, supplierId\)[\s\S]*?
 has(frontend, /async function prepareAllSupplierReports\(\)[\s\S]*?for \(const target of targets\)[\s\S]*?prepareAndSubmitSupplierReport_\(d, target\.id\)/, 'Bulk send must process each eligible supplier independently and sequentially');
 has(frontend, /failed\.push\(\{nama:target\.nama/, 'A failed supplier in bulk send must not stop later suppliers from being processed');
 has(frontend, /if \(a === 'prepare-all-rekap-supplier'\) return prepareAllSupplierReports\(\)/, 'Bulk supplier button must be connected to its action handler');
-has(frontend, /status === 'pending' \|\| status === 'approved'/, 'Bulk and individual supplier reports must not resend pending or approved reports');
+has(frontend, /!\['pending','approved'\]\.includes\(String\(x\.report\.status \|\| ''\)\.toLowerCase\(\)\)/, 'Bulk supplier reports must skip pending or approved reports');
 
 // Separate per-supplier Setoran submissions and admin review queue.
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Daily recap must show a separate preparation action for each supplier');
