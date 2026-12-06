@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v8.7 — Perbaikan Kirim Rekap dan Urutan Titipan */
+/* Kue As-Syifa POS v8.8 — Kirim Laporan Supplier Individual dan Bulk */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
