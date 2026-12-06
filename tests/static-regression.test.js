@@ -496,6 +496,15 @@ has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-S
   'Backend GET health response must expose the deployed Setoran schema version');
 
 
+// Individual and bulk supplier reports: bulk is one user action but creates separate supplier queue entries.
+has(frontend, /function getSupplierReportTargets\(d\)/, 'Supplier report buttons must share one consistent list of suppliers with daily drops');
+has(frontend, /data-act="prepare-all-rekap-supplier"/, 'Daily recap must offer a bulk send button when multiple supplier reports are eligible');
+has(frontend, /function prepareAndSubmitSupplierReport_\(d, supplierId\)[\s\S]*?api\('saveRekapDraft'[\s\S]*?api\('submitSupplierRekap'/, 'Single and bulk send must use the same validated draft-then-submit sequence');
+has(frontend, /async function prepareAllSupplierReports\(\)[\s\S]*?for \(const target of targets\)[\s\S]*?prepareAndSubmitSupplierReport_\(d, target\.id\)/, 'Bulk send must process each eligible supplier independently and sequentially');
+has(frontend, /failed\.push\(\{nama:target\.nama/, 'A failed supplier in bulk send must not stop later suppliers from being processed');
+has(frontend, /if \(a === 'prepare-all-rekap-supplier'\) return prepareAllSupplierReports\(\)/, 'Bulk supplier button must be connected to its action handler');
+has(frontend, /status === 'pending' \|\| status === 'approved'/, 'Bulk and individual supplier reports must not resend pending or approved reports');
+
 // Separate per-supplier Setoran submissions and admin review queue.
 has(frontend, /function renderSupplierDraftButtons\(d\)/, 'Daily recap must show a separate preparation action for each supplier');
 has(frontend, /data-act="prepare-rekap-supplier"/, 'Each Titip Jual supplier must have an individual send-report action');

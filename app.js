@@ -624,24 +624,39 @@ function renderDropForm(d) {
 }
 
 
-function renderSupplierDraftButtons(d) {
+function getSupplierReportTargets(d) {
   const groups = new Map();
   (d.distribusi || []).filter(x => x.tipeTransaksi === 'TitipJual' && x.supplierId).forEach(x => {
     const id = String(x.supplierId);
     if (!groups.has(id)) groups.set(id, String(x.supplierNama || id));
   });
-  const reports = d.supplierReports || [];
-  return Array.from(groups.entries()).map(([id,nama]) => {
-    const report = reports.find(x => String(x.supplierId) === id);
-    if (report && report.status === 'pending') {
+  const reports = new Map();
+  (d.supplierReports || []).forEach(x => reports.set(String(x.supplierId), x));
+  return Array.from(groups.entries()).map(([id, nama]) => ({
+    id, nama, report: reports.get(id) || null
+  }));
+}
+
+function renderSupplierDraftButtons(d) {
+  const targets = getSupplierReportTargets(d);
+  const ready = targets.filter(x => !x.report || !['pending','approved'].includes(String(x.report.status || '').toLowerCase()));
+  let html = '';
+  if (ready.length > 1) {
+    html += '<button class="btn btn-primary btn-block btn-sm mb-2" data-act="prepare-all-rekap-supplier"' + (d.locked ? ' disabled' : '') + '>Kirim Semua Supplier (' + ready.length + ')</button>';
+    html += '<p class="text-xs text-gray mb-2">Sekali tekan untuk mengirim semua supplier yang belum masuk antrean. Setiap supplier tetap dibuat sebagai laporan terpisah.</p>';
+  }
+  html += targets.map(x => {
+    const report = x.report, nama = x.nama, id = x.id;
+    if (report && String(report.status).toLowerCase() === 'pending') {
       return '<button class="btn btn-success btn-block btn-sm mb-2" disabled>Menunggu Pemeriksaan Admin · ' + esc(nama) + '</button>';
     }
-    if (report && report.status === 'approved') {
+    if (report && String(report.status).toLowerCase() === 'approved') {
       return '<button class="btn btn-ghost btn-block btn-sm mb-2" disabled>Sudah Disetujui Admin · ' + esc(nama) + '</button>';
     }
-    const label = report && report.status === 'rejected' ? 'Kirim Ulang Laporan ' : 'Kirim Laporan ';
-    return '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '">' + label + esc(nama) + '</button>';
+    const label = report && String(report.status).toLowerCase() === 'rejected' ? 'Kirim Ulang Laporan ' : 'Kirim Laporan ';
+    return '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '"' + (d.locked ? ' disabled' : '') + '>' + label + esc(nama) + '</button>';
   }).join('');
+  return html;
 }
 
 function renderRekapForm(d) {
@@ -676,7 +691,7 @@ function renderRekapForm(d) {
         </div>`).join('')}
       <div class="card-flat" style="padding:12px;margin-top:12px;background:var(--amber-50);border:1px solid rgba(245,158,11,.3)">
         <p class="text-sm font-semibold mb-1">Laporan Sisa per Supplier</p>
-        <p class="text-xs text-gray mb-2">Kirim laporan satu supplier setiap kali. Setiap supplier masuk ke antrean pemeriksaan Admin secara terpisah. Pembayaran boleh menyusul dan tetap tercatat sebagai kewajiban lapak.</p>
+        <p class="text-xs text-gray mb-2">Kirim satu supplier melalui tombol masing-masing, atau kirim semua supplier sekaligus. Setiap supplier tetap masuk ke antrean Admin sebagai laporan terpisah. Pembayaran boleh menyusul.</p>
         ${renderSupplierDraftButtons(d)}
       </div>
       <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:10px">
@@ -1626,6 +1641,7 @@ function handleClick(e) {
   if (a === 'submit-rekap') return doSubmitRekap();
   if (a === 'prepare-rekap-draft') return prepareRekapDraft();
   if (a === 'prepare-rekap-supplier') return prepareRekapDraft(id);
+  if (a === 'prepare-all-rekap-supplier') return prepareAllSupplierReports();
   if (a === 'add-peng') return addPengRow();
   if (a === 'del-peng') { const r = e.target.closest('[data-peng-row]'); if (r) r.remove(); return updateSummary(); }
   if (a === 'ajukan-kasbon') return formKasbon(false);
@@ -2171,24 +2187,46 @@ async function karyawanEditDrop() {
   finally { if (button && button.isConnected) { button.disabled = false; button.textContent = 'Simpan Perubahan'; } }
 }
 
-async function prepareRekapDraft(supplierId) {
-  if (S.submitting) return;
-  const d = S.karyawan;
-  if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) return toast('Data drop belum tersedia.', 'error');
-  const selected = d.distribusi.filter(x => String(x.supplierId) === String(supplierId) && x.tipeTransaksi === 'TitipJual');
-  if (!selected.length) return toast('Tidak ada produk titip jual untuk supplier ini.', 'error');
-  const items = selected.map(x => ({
+function buildSupplierReportItems_(d, supplierId) {
+  return (d.distribusi || []).filter(x =>
+    String(x.supplierId) === String(supplierId) && x.tipeTransaksi === 'TitipJual'
+  ).map(x => ({
     katalogId:x.katalogId,
     qtySisa:Math.max(0, Math.min(Number(S.rekap[x.katalogId]) || 0, Number(x.qtyDrop) || 0))
   }));
+}
+
+async function prepareAndSubmitSupplierReport_(d, supplierId) {
+  if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) {
+    return {success:false, message:'Data drop belum tersedia.'};
+  }
+  if (d.locked || d.sudahSubmit) {
+    return {success:false, message:'Input sudah terkunci atau rekap harian sudah dikirim.'};
+  }
+  const target = getSupplierReportTargets(d).find(x => String(x.id) === String(supplierId));
+  if (!target) return {success:false, message:'Supplier tidak ditemukan pada drop hari ini.'};
+  const status = String((target.report || {}).status || '').toLowerCase();
+  if (status === 'pending') return {success:false, message:'Laporan supplier ini sudah menunggu pemeriksaan Admin.'};
+  if (status === 'approved') return {success:false, message:'Laporan supplier ini sudah disetujui Admin.'};
+  const items = buildSupplierReportItems_(d, supplierId);
+  if (!items.length) return {success:false, message:'Tidak ada produk titip jual untuk supplier ini.'};
+
+  const draft = await api('saveRekapDraft', {token:S.token, payload:{tanggal:d.tanggal,items}});
+  if (!draft || !draft.success) {
+    return {success:false, message:(draft && draft.message) || 'Draft tagihan supplier gagal disiapkan.'};
+  }
+  return await api('submitSupplierRekap', {
+    token:S.token,
+    payload:{tanggal:d.tanggal,supplierId:String(supplierId),items}
+  });
+}
+
+async function prepareRekapDraft(supplierId) {
+  if (S.submitting) return;
+  const d = S.karyawan;
   S.submitting = true; showLoader();
   try {
-    const draft = await api('saveRekapDraft', {token:S.token, payload:{tanggal:d.tanggal,items}});
-    if (!draft || !draft.success) {
-      toast((draft && draft.message) || 'Draft tagihan supplier gagal disiapkan.', 'error');
-      return;
-    }
-    const r = await api('submitSupplierRekap', {token:S.token, payload:{tanggal:d.tanggal,supplierId:String(supplierId),items}});
+    const r = await prepareAndSubmitSupplierReport_(d, supplierId);
     toast(r.message || 'Laporan supplier dikirim.', r.success ? 'success' : 'error');
     if (r.success) {
       await reloadKaryawan();
@@ -2196,6 +2234,54 @@ async function prepareRekapDraft(supplierId) {
     }
   } catch(e) {
     toast(e.message,'error');
+  } finally {
+    hideLoader();
+    S.submitting = false;
+  }
+}
+
+async function prepareAllSupplierReports() {
+  if (S.submitting) return;
+  const d = S.karyawan;
+  const targets = getSupplierReportTargets(d).filter(x =>
+    !x.report || !['pending','approved'].includes(String(x.report.status || '').toLowerCase())
+  );
+  if (!targets.length) return toast('Semua laporan supplier sudah masuk antrean atau sudah disetujui Admin.', 'info');
+  if (!d || d.locked || d.sudahSubmit) return toast('Input sudah terkunci atau rekap harian sudah dikirim.', 'error');
+
+  const ok = await confirmDlg(
+    'Kirim Semua Laporan Supplier?',
+    'Sebanyak ' + targets.length + ' supplier akan dikirim berurutan. Setiap supplier masuk ke antrean Admin sebagai laporan terpisah. Supplier yang gagal tidak menghentikan pengiriman supplier lainnya. Pembayaran tidak harus lunas.',
+    'Kirim Semua'
+  );
+  if (!ok) return;
+
+  S.submitting = true; showLoader();
+  const sent = [], failed = [];
+  try {
+    for (const target of targets) {
+      try {
+        const result = await prepareAndSubmitSupplierReport_(d, target.id);
+        if (result && result.success) sent.push(target.nama);
+        else failed.push({nama:target.nama, message:(result && result.message) || 'Pengiriman gagal.'});
+      } catch(e) {
+        failed.push({nama:target.nama, message:e.message || String(e)});
+      }
+    }
+    if (sent.length) {
+      try {
+        await reloadKaryawan();
+        render();
+      } catch(e) {
+        failed.push({nama:'Pembaruan tampilan', message:e.message || String(e)});
+      }
+    }
+    if (failed.length) {
+      const detail = failed.map(x => x.nama + ': ' + x.message).join(' · ');
+      toast('Berhasil ' + sent.length + '/' + targets.length + ' supplier. Gagal: ' + detail, 'error');
+    } else {
+      toast('Berhasil mengirim ' + sent.length + ' laporan supplier. Masing-masing masuk antrean Admin secara terpisah.', 'success');
+    }
   } finally {
     hideLoader();
     S.submitting = false;
