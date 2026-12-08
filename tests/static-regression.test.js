@@ -43,7 +43,10 @@ function readHtmlAssetVersion(html, tagName, attribute, assetName, label, tagFil
 function readStaticAssetVersion(assetList, assetName, label) {
   const matchingLines = assetList.split(/\r?\n/).filter(line => line.includes(assetName + '?v='));
   const versions = matchingLines
-    .map(line => line.match(/[?&]v=([^'"\s,]+)/))
+    .map(line => {
+      const assetOffset = line.indexOf(assetName + '?v=');
+      return line.slice(assetOffset + assetName.length).match(/^\?v=([^'"\s,]+)/);
+    })
     .filter(Boolean)
     .map(match => match[1]);
   assert.ok(versions.length > 0, label + ' must preload ' + assetName + ' in STATIC_ASSETS');
