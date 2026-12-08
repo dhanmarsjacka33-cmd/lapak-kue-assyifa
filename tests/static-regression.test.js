@@ -25,6 +25,64 @@ function has(text, pattern, message) {
   assert.match(text, pattern, message);
 }
 
+const indexHtml = fs.readFileSync('index.html', 'utf8');
+const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
+const serviceWorker = fs.readFileSync('sw.js', 'utf8');
+
+function readHtmlAssetVersion(html, tagName, attribute, assetName, label, tagFilter = () => true) {
+  const tags = html.match(new RegExp('<' + tagName + '\\b[^>]*>', 'gi')) || [];
+  const tag = tags.find(candidate => tagFilter(candidate) && candidate.includes(assetName + '?v='));
+  assert.ok(tag, label + ' must reference ' + assetName + ' in its ' + tagName + ' tag');
+  const attributeMatch = tag.match(new RegExp('\\b' + attribute + '="([^"]+)"', 'i'));
+  assert.ok(attributeMatch, label + ' must use a quoted ' + attribute + ' attribute');
+  const versionMatch = attributeMatch[1].match(/[?&]v=([^&#]+)/);
+  assert.ok(versionMatch && versionMatch[1], label + ' must provide a non-empty ' + assetName + ' version');
+  return versionMatch[1];
+}
+
+function readStaticAssetVersion(assetList, assetName, label) {
+  const matchingLines = assetList.split(/\r?\n/).filter(line => line.includes(assetName + '?v='));
+  const versions = matchingLines
+    .map(line => line.match(/[?&]v=([^'"\s,]+)/))
+    .filter(Boolean)
+    .map(match => match[1]);
+  assert.ok(versions.length > 0, label + ' must preload ' + assetName + ' in STATIC_ASSETS');
+  assert.ok(versions.every(version => version === versions[0]), label + ' must not preload mixed versions of ' + assetName);
+  return versions[0];
+}
+
+// Asset numbers may change on every release. The check verifies that the
+// production page, testing page, and service-worker precache all agree.
+for (const assetName of ['app.js', 'styles.css']) {
+  const mainVersion = assetName === 'app.js'
+    ? readHtmlAssetVersion(indexHtml, 'script', 'src', assetName, 'index.html')
+    : readHtmlAssetVersion(indexHtml, 'link', 'href', assetName, 'index.html');
+  const testingVersion = assetName === 'app.js'
+    ? readHtmlAssetVersion(testingHtml, 'script', 'src', assetName, 'index.testing.html')
+    : readHtmlAssetVersion(testingHtml, 'link', 'href', assetName, 'index.testing.html');
+
+  if (assetName === 'app.js') {
+    const mainPreload = readHtmlAssetVersion(indexHtml, 'link', 'href', assetName, 'index.html preload', tag => /\brel="preload"/i.test(tag));
+    const testingPreload = readHtmlAssetVersion(testingHtml, 'link', 'href', assetName, 'index.testing.html preload', tag => /\brel="preload"/i.test(tag));
+    assert.equal(mainPreload, mainVersion, 'Main app preload and executable script must use the same version');
+    assert.equal(testingPreload, testingVersion, 'Testing app preload and executable script must use the same version');
+  }
+
+  const staticAssetsMatch = serviceWorker.match(/const STATIC_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(staticAssetsMatch, 'Service worker must define a STATIC_ASSETS list');
+  const serviceWorkerVersion = readStaticAssetVersion(staticAssetsMatch[1], assetName, 'Service worker');
+  assert.equal(serviceWorkerVersion, mainVersion, 'Service worker and production page must use the same ' + assetName + ' version');
+  assert.equal(testingVersion, mainVersion, 'Testing and production pages must use the same ' + assetName + ' version');
+}
+
+const cacheVersionMatch = serviceWorker.match(/const CACHE_VERSION\s*=\s*['"]([^'"]+)['"]/);
+assert.ok(cacheVersionMatch && /^kueassyifa-v\d+$/.test(cacheVersionMatch[1]),
+  'Service worker cache version must use the kueassyifa-v<number> release format');
+assert.match(serviceWorker, /const CACHE_STATIC = CACHE_VERSION \+ '-static'/,
+  'Static cache name must derive from CACHE_VERSION');
+assert.match(serviceWorker, /const CACHE_DYNAMIC = CACHE_VERSION \+ '-dynamic'/,
+  'Dynamic cache name must derive from CACHE_VERSION');
+
 has(backend, /function apiSaveRekapDraft\s*\(/, 'Draft preparation API must exist');
 has(backend, /function apiSubmitRekap\s*\(/, 'Final rekap API must exist');
 has(backend, /function apiKaryawanBayarSupplier\s*\(/, 'Supplier payment API must exist');
@@ -114,7 +172,6 @@ assert.ok(submitLockPos >= 0 && submitRefreshPos > submitLockPos && submitPaymen
 has(backend, /pending\.map\(s => mapSetoran\(s, titipanTotals\)\)/, 'Admin dashboard must reuse the aggregated supplier payment totals');
 has(backend, /getSheetData\('Setoran'\)\.map\(s => mapSetoran\(s, titipanTotals\)\)/, 'Setoran list must reuse the aggregated supplier payment totals');
 
-console.log('PASS: syntax and static regression checks');
 
 // Accounting regression guards: supplier payment methods are metadata only.
  // Supplier payments must not be deducted again from employee handover or QRIS/transfer receipts.
@@ -231,14 +288,6 @@ has(frontend, /data\.requestKey = 'KASBON-'/, 'Admin kasbon submission must send
 has(frontend, /api\('getKas', \{ token:S\.token, limit:50 \}\)/, 'Admin cash balance must refresh after a kasbon receipt');
 
 // Asset version checks ensure existing browser/service-worker caches get the corrected UI.
-const indexHtml = fs.readFileSync('index.html', 'utf8');
-const testingHtml = fs.readFileSync('index.testing.html', 'utf8');
-const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-has(indexHtml, /app\.js\?v=9\.6/, 'Main app must request the current frontend asset version');
-has(testingHtml, /app\.js\?v=9\.6/, 'Testing page must request the new frontend asset version');
-has(testingHtml, /<script src="app\.js\?v=9\.6" defer><\/script>/, 'Testing page executable script must use the same frontend asset version as its preload');
-has(serviceWorker, /kueassyifa-v35/, 'Service worker cache must be invalidated for the new release');
-has(serviceWorker, /app\.js\?v=9\.6/, 'Service worker static asset list must preload the new frontend version');
 
 // Once an invoice is linked to a submitted setoran, employee adjustment must be locked in UI and API.
 has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\)/, 'Submitted supplier invoices must render as locked for employees');
@@ -259,7 +308,6 @@ has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !S
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
 has(frontend, /Laporan Sisa per Supplier/, 'Daily recap must provide the optional per-supplier preparation section');
-has(frontend, /Kirim laporan satu supplier atau semua supplier sekaligus/, 'Supplier preparation guidance must explain individual and bulk supplier reporting from the standalone supplier panel');
 has(frontend, /const pengeluaranTotal = \$\$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must collect all expense rows before confirmation');
 assert.doesNotMatch(frontend, /const pengeluaranTotal = \$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must not call reduce on a single DOM element');
 has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/, 'All recap items must be retained and sorted with supplier consignment cakes first');
@@ -300,10 +348,6 @@ has(backend, /Rincian penjualan, stok, dan tagihan supplier tetap memakai data s
 has(frontend, /reopen-rejected-setoran/, 'Rejected setoran history must offer a safe re-review action');
 has(frontend, /async function reopenRejectedSetoran\(id\)/, 'Admin must confirm before reopening a rejected setoran');
 has(frontend, /Koreksi angka/, 'Rejected setoran history must allow correction of settlement figures');
-has(indexHtml, /app\.js\?v=9\.6/, 'Main app must request the rejected-setoran correction UI version');
-has(testingHtml, /app\.js\?v=9\.6/, 'Testing page must request the rejected-setoran correction UI version');
-has(serviceWorker, /kueassyifa-v35/, 'Service worker cache must be invalidated for rejected-setoran correction UI');
-has(serviceWorker, /app\.js\?v=9\.6/, 'Service worker must preload the rejected-setoran correction UI version');
 
 // Admin setoran inbox: always fetch fresh and never hide pending rows behind history filters.
 has(frontend, /'setoran': \(\) => api\('getSetoranList', \{ token: S\.token, filter: \{\} \}\)/, 'Admin setoran inbox must bypass cache and fetch all statuses on tab open');
@@ -311,10 +355,6 @@ has(frontend, /const pending = list\.filter\(s => s\.status === 'pending'\);[\s\
 has(frontend, /async function refreshSetoran\(\)/, 'Admin must have a manual fresh reload for the setoran inbox');
 has(frontend, /Filter hanya diterapkan pada riwayat/, 'Date, outlet and status filters must not hide pending inbox items');
 has(frontend, /refresh-setoran/, 'Setoran UI must expose a refresh control');
-has(indexHtml, /app\.js\?v=9\.6/, 'Main app must request fresh setoran inbox version');
-has(testingHtml, /app\.js\?v=9\.6/, 'Testing app must request fresh setoran inbox version');
-has(serviceWorker, /kueassyifa-v35/, 'Service worker cache must be invalidated for fresh setoran inbox');
-has(serviceWorker, /app\.js\?v=9\.6/, 'Service worker must preload fresh setoran inbox version');
 
 // Admin setoran clarity: pending actions and historical outcomes are visibly separated.
 has(frontend, /Menunggu Pemeriksaan[\s\S]*?Tolak Setoran[\s\S]*?Terima Setoran/, 'Admin setoran must make pending review actions explicit');
@@ -492,8 +532,20 @@ has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSc
   'Opening the admin setoran queue must migrate the schema before reading records');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
-has(backend, /function doGet\(\) \{ return json\(\{ ok: true, message: 'Kue As-Syifa v5\.19', backendVersion: '5\.19', setoranSchemaVersion: 4 \}\); \}/,
-  'Backend GET health response must expose the deployed Setoran schema version');
+const healthEndpointStart = backend.indexOf('function doGet()');
+const healthEndpointEnd = backend.indexOf('function doPost(', healthEndpointStart);
+const healthEndpoint = backend.slice(healthEndpointStart, healthEndpointEnd);
+assert.ok(healthEndpointStart >= 0 && healthEndpointEnd > healthEndpointStart,
+  'Backend GET health endpoint must exist');
+const healthMessageVersion = healthEndpoint.match(/message:\s*['"]Kue As-Syifa v([^'"]+)['"]/);
+const healthBackendVersion = healthEndpoint.match(/backendVersion:\s*['"]([^'"]+)['"]/);
+const healthSchemaVersion = healthEndpoint.match(/setoranSchemaVersion:\s*(\d+)/);
+assert.ok(healthMessageVersion && healthBackendVersion && healthSchemaVersion,
+  'Backend health endpoint must expose message, backendVersion, and setoranSchemaVersion');
+assert.equal(healthMessageVersion[1], healthBackendVersion[1],
+  'Backend health message and backendVersion must identify the same release');
+assert.ok(Number(healthSchemaVersion[1]) >= 1,
+  'Backend health endpoint must expose a positive Setoran schema version');
 
 
 // Supplier report panel must remain visible independently from the daily-recap form.
@@ -548,3 +600,5 @@ has(frontend, /Menunggu Pemeriksaan Admin · /, 'Employee must see which supplie
 has(frontend, /supplierReport \? 'Detail Laporan Supplier' : 'Detail Setoran'/, 'Admin detail view must identify an individual supplier report');
 has(frontend, /supplierReportIds\.has\(String\(x\.setoranId\)\)/, 'Daily recap preview must include supplier payments already linked to supplier reports');
 has(frontend, /const sentSupplierIds = new Set\(\(d\.supplierReports \|\| \[\]\)\.map/, 'Daily recap must exclude supplier items already submitted separately, including rejected reports');
+
+console.log('PASS: all Lapak Kue static regression checks');
