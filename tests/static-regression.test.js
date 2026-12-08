@@ -259,7 +259,7 @@ has(backend, /canAdjust: !paidIds\[id\] && !String\(k\.setoranId \|\| ''\) && !S
 has(frontend, /Sisa tagihan supplier \(belum dibayar\)/, 'Employee recap must display remaining unpaid supplier debt');
 has(frontend, /Tidak wajib melunasi semua supplier untuk mengirim laporan/, 'Report confirmation must explicitly allow submission before all suppliers are paid');
 has(frontend, /Laporan Sisa per Supplier/, 'Daily recap must provide the optional per-supplier preparation section');
-has(frontend, /Kirim satu supplier melalui tombol masing-masing, atau kirim semua supplier sekaligus/, 'Supplier preparation guidance must explain individual and bulk supplier reporting');
+has(frontend, /Kirim laporan satu supplier atau semua supplier sekaligus/, 'Supplier preparation guidance must explain individual and bulk supplier reporting from the standalone supplier panel');
 has(frontend, /const pengeluaranTotal = \$\$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must collect all expense rows before confirmation');
 assert.doesNotMatch(frontend, /const pengeluaranTotal = \$\('\[data-peng-row\]'\)\.reduce/, 'Daily report submit must not call reduce on a single DOM element');
 has(frontend, /const rekapItems = \(d\.distribusi \|\| \[\]\)\.slice\(\)\.sort/, 'All recap items must be retained and sorted with supplier consignment cakes first');
