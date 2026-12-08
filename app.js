@@ -1,5 +1,5 @@
 'use strict';
-/* Kue As-Syifa POS v8.8 — Kirim Laporan Supplier Individual dan Bulk */
+/* Kue As-Syifa POS v8.9 — Panel Laporan Supplier Selalu Terlihat */
 
 const CFG = window.APP_CONFIG || {};
 const API = CFG.API_URL;
@@ -448,6 +448,9 @@ function renderKaryawanBody() {
       </div>
     </div>`;
 
+  // Panel supplier tidak ikut tersembunyi saat lapak tutup atau rekap harian sudah dikirim.
+  body += renderSupplierReportPanel(d);
+
   // ============ FORM DROP / REKAP ============
   if (d.sudahSubmit) {
     body += `<div class="alert alert-success">${ico('check','ico')}<div><strong>Laporan sudah dikirim</strong><br><span class="text-xs">Menunggu persetujuan admin.</span></div></div>`;
@@ -641,9 +644,10 @@ function renderSupplierDraftButtons(d) {
   const targets = getSupplierReportTargets(d);
   const ready = targets.filter(x => !x.report || !['pending','approved'].includes(String(x.report.status || '').toLowerCase()));
   let html = '';
-  if (ready.length > 1) {
-    html += '<button class="btn btn-primary btn-block btn-sm mb-2" data-act="prepare-all-rekap-supplier"' + (d.locked ? ' disabled' : '') + '>Kirim Semua Supplier (' + ready.length + ')</button>';
-    html += '<p class="text-xs text-gray mb-2">Sekali tekan untuk mengirim semua supplier yang belum masuk antrean. Setiap supplier tetap dibuat sebagai laporan terpisah.</p>';
+  // Tombol bulk tetap terlihat walau hanya satu supplier yang siap dikirim.
+  if (ready.length > 0) {
+    html += '<button class="btn btn-primary btn-block btn-sm mb-2" data-act="prepare-all-rekap-supplier"' + ((d.locked || d.sudahSubmit) ? ' disabled' : '') + '>Kirim Semua Supplier (' + ready.length + ')</button>';
+    html += '<p class="text-xs text-gray mb-2">Setiap supplier tetap dibuat sebagai laporan terpisah di antrean Admin. Pembayaran boleh menyusul.</p>';
   }
   html += targets.map(x => {
     const report = x.report, nama = x.nama, id = x.id;
@@ -654,9 +658,25 @@ function renderSupplierDraftButtons(d) {
       return '<button class="btn btn-ghost btn-block btn-sm mb-2" disabled>Sudah Disetujui Admin · ' + esc(nama) + '</button>';
     }
     const label = report && String(report.status).toLowerCase() === 'rejected' ? 'Kirim Ulang Laporan ' : 'Kirim Laporan ';
-    return '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '"' + (d.locked ? ' disabled' : '') + '>' + label + esc(nama) + '</button>';
+    return '<button class="btn btn-warning btn-block btn-sm mb-2" data-act="prepare-rekap-supplier" data-id="' + esc(id) + '"' + ((d.locked || d.sudahSubmit) ? ' disabled' : '') + '>' + label + esc(nama) + '</button>';
   }).join('');
   return html;
+}
+
+function renderSupplierReportPanel(d) {
+  if (!d || !Array.isArray(d.distribusi) || !d.distribusi.length) return '';
+  const targets = getSupplierReportTargets(d);
+  const intro = d.sudahSubmit
+    ? 'Rekap harian sudah dikirim. Untuk mencegah laporan ganda, pengiriman supplier tambahan dikunci. Status laporan yang sudah masuk tetap ditampilkan.'
+    : d.locked
+      ? 'Batas waktu input sudah lewat atau periode terkunci. Status laporan supplier tetap dapat dilihat.'
+      : 'Kirim laporan satu supplier atau semua supplier sekaligus. Setiap supplier masuk ke antrean Admin sebagai laporan terpisah; pembayaran boleh menyusul.';
+  const content = targets.length
+    ? renderSupplierDraftButtons(d)
+    : '<p class="text-xs text-gray">Belum ada produk titip jual pada stok drop hari ini.</p>';
+  return '<div class="card" style="border:1.5px solid var(--amber);background:var(--amber-50)">' +
+    '<p class="text-sm font-semibold mb-1">' + ico('inbox','ico-sm') + ' Laporan Sisa per Supplier</p>' +
+    '<p class="text-xs text-gray mb-2">' + esc(intro) + '</p>' + content + '</div>';
 }
 
 function renderRekapForm(d) {
@@ -689,11 +709,6 @@ function renderRekapForm(d) {
             <span class="text-green font-bold" data-sub="${esc(it.katalogId)}">${fmtRp((it.qtyDrop - (S.rekap[it.katalogId] || 0)) * it.hargaJual)}</span>
           </div>
         </div>`).join('')}
-      <div class="card-flat" style="padding:12px;margin-top:12px;background:var(--amber-50);border:1px solid rgba(245,158,11,.3)">
-        <p class="text-sm font-semibold mb-1">Laporan Sisa per Supplier</p>
-        <p class="text-xs text-gray mb-2">Kirim satu supplier melalui tombol masing-masing, atau kirim semua supplier sekaligus. Setiap supplier tetap masuk ke antrean Admin sebagai laporan terpisah. Pembayaran boleh menyusul.</p>
-        ${renderSupplierDraftButtons(d)}
-      </div>
       <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:10px">
         <p class="text-xs font-semibold mb-2">Pengeluaran Lapak (opsional)</p>
         <div data-peng-list></div>
