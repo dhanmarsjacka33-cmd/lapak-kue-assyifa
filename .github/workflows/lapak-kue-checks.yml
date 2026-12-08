@@ -30,5 +30,8 @@ jobs:
           node --check /tmp/code.gs.js
           node --check app.js
           node --check sw.js
+          node --check config.js
+          node --check config.testing.js
+          git diff --check
       - name: Run Lapak Kue static regression checks
         run: node tests/static-regression.test.js
