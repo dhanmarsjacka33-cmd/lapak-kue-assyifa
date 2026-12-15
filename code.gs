@@ -5308,7 +5308,7 @@ function apiGetAnalytics(token, filter) {
   const perKaryawan = {};
   const perJam = Array(24).fill(0);
   const perKategori = {};
-  getSheetData('SetoranDetail').forEach(d => {
+  setoranDetailData.forEach(d => {
     const s = setoranIds[d.setoranId]; if (!s) return;
     const k = katMap[d.katalogId]; if (!k) return;
     const qtyLaku = Number(d.qtyLaku) || 0;
