@@ -4682,7 +4682,8 @@ function apiGetSaldoSupplier(token) {
   // Saldo tagihan aktif dihitung dari sisa utang invoice.
   // Pembayaran dibaca dari buku pembayarannya, bukan dari status invoice,
   // supaya pembayaran sebagian maupun lunas tidak hilang atau dihitung ganda.
-  getSheetData('Konsinyasi').forEach(k => {
+  const konsinyasiData = getSheetData('Konsinyasi');
+  konsinyasiData.forEach(k => {
     const sid=String(k.supplierId || '');
     if (!balanceMap[sid]) {
       balanceMap[sid]={supplierId:sid,nama:supMap[sid] ? supMap[sid].nama : sid,tipeTransaksi:(supMap[sid]||{}).tipeTransaksi||'BeliPutus',pending:0,pendingCount:0,totalDibayar:0,countDibayar:0};
@@ -4717,7 +4718,7 @@ function apiGetSaldoSupplier(token) {
 
   // Pembayaran admin versi lama tetap dihitung dari invoice yang punya ID Kas.
   // Baris baru tanpa kasId tidak ikut bagian ini, sehingga tidak menggandakan buku khusus.
-  getSheetData('Konsinyasi').forEach(k => {
+  konsinyasiData.forEach(k => {
     if (String(k.status) !== 'Bayar' || !String(k.kasId || '')) return;
     const sid=String(k.supplierId || '');
     if (!balanceMap[sid]) return;
