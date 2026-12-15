@@ -2867,7 +2867,7 @@ function apiKaryawanBayarSupplier(token, payload) {
     }
     const data = ks.getDataRange().getValues(), h = data[0].map(x => String(x).trim());
     const invoiceRowById = {};
-    for (let r = 1; r < data.length; r++) invoiceRowById[String(data[r][h.indexOf('id')])] = data[r];
+    for (let r = 1; r < data.length; r++) { const id = String(data[r][h.indexOf('id')]); if (invoiceRowById[id] === undefined) invoiceRowById[id] = data[r]; }
     const iId=h.indexOf('id'), iSupplier=h.indexOf('supplierId'), iLapak=h.indexOf('lapakId');
     const iStatus=h.indexOf('status'), iUtang=h.indexOf('utang'), iBayarAt=h.indexOf('bayarAt');
     const iBayarBy=h.indexOf('bayarBy'), iCatatan=h.indexOf('catatan');
@@ -2931,7 +2931,7 @@ function apiKaryawanBayarSupplier(token, payload) {
       const detailData=detailSheet.getDataRange().getValues(), detailHeaders=detailData[0].map(x=>String(x).trim());
       const detailRowByKey = {};
       const diSetoranKey=detailHeaders.indexOf('setoranId'), diKatalogKey=detailHeaders.indexOf('katalogId');
-      for(let r=1;r<detailData.length;r++) detailRowByKey[String(detailData[r][diSetoranKey])+'|'+String(detailData[r][diKatalogKey])] = r;
+      for(let r=1;r<detailData.length;r++){const key=String(detailData[r][diSetoranKey])+'|'+String(detailData[r][diKatalogKey]);if(detailRowByKey[key]===undefined)detailRowByKey[key]=r;}
       const diSetoran=detailHeaders.indexOf('setoranId'), diKatalog=detailHeaders.indexOf('katalogId'), diDrop=detailHeaders.indexOf('qtyDrop'), diSisa=detailHeaders.indexOf('qtySisa'), diLaku=detailHeaders.indexOf('qtyLaku');
       if([diSetoran,diKatalog,diDrop,diSisa,diLaku].some(i=>i<0)) return {success:false,message:'Kolom rincian stok tidak lengkap. Penyesuaian sisa kue dibatalkan.'};
       const paidRows=paymentRows.filter(x=>String(x.lapakId)===String(lapakId)&&String(x.supplierId)===supplierId&&String(x.status||'Active')==='Active');
