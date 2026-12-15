@@ -3738,13 +3738,15 @@ function getKasbonOutstandingMap_(rows) {
 function apiGetKasbon(token, filter) {
   const sess = getSession(token);
   filter = filter || {};
-  const userMap = {}; getSheetData('Users').forEach(u => userMap[u.id] = u.name);
-  let list = getSheetData('Kasbon');
+  const users = getSheetData('Users');
+  const userMap = {}; users.forEach(u => userMap[u.id] = u.name);
+  const kasbonData = getSheetData('Kasbon');
+  let list = kasbonData;
   if (sess.role === 'karyawan') list = list.filter(k => String(k.userId) === String(sess.id));
   else if (filter.userId) list = list.filter(k => String(k.userId) === String(filter.userId));
   if (filter.status) list = list.filter(k => k.status === filter.status);
   const mapped = list.map(k => mapKasbon(k, userMap)).reverse();
-  const balances = getKasbonOutstandingMap_(getSheetData('Kasbon'));
+  const balances = getKasbonOutstandingMap_(kasbonData);
   mapped.forEach(k => {
     const bal = balances[String(k.userId)] || {debts:[]};
     const debt = bal.debts.find(d => String(d.id) === String(k.id));
@@ -3752,8 +3754,7 @@ function apiGetKasbon(token, filter) {
   });
   let summary = null;
   if (sess.role === 'admin') {
-    const allUsers = getSheetData('Users');
-    summary = allUsers.filter(u=>u.role==='karyawan').map(u=>({
+    summary = users.filter(u=>u.role==='karyawan').map(u=>({
       userId:String(u.id), userName:u.name||u.id,
       outstanding:(balances[String(u.id)]||{outstanding:0}).outstanding
     }));
