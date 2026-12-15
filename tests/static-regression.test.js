@@ -686,11 +686,11 @@ has(getKasbonCode, /summary = users\.filter\(u=>u\.role==='karyawan'\)/,
 const analyticsStart = backend.indexOf('function apiGetAnalytics(');
 const analyticsEnd = backend.indexOf('\nfunction ', analyticsStart + 10);
 const analyticsCode = backend.slice(analyticsStart, analyticsEnd);
-assert.equal((analyticsCode.match(/getSheetData\\('SetoranDetail'\\)/g) || []).length, 1,
+assert.equal((analyticsCode.match(/getSheetData\('SetoranDetail'\)/g) || []).length, 1,
   'Analytics loader must read SetoranDetail once and reuse the snapshot');
-has(analyticsCode, /const setoranDetailData = getSheetData\\('SetoranDetail'\\)/,
+has(analyticsCode, /const setoranDetailData = getSheetData\('SetoranDetail'\)/,
   'Analytics loader must create a single SetoranDetail snapshot');
-assert.equal((analyticsCode.match(/setoranDetailData\\.forEach\\(d =>/g) || []).length, 2,
+assert.equal((analyticsCode.match(/setoranDetailData\.forEach\(d =>/g) || []).length, 2,
   'Analytics loader must preserve pending and approved analytics passes over the same snapshot');
 
 // Supplier balance calculation must reuse one Konsinyasi snapshot for pending and legacy payments.
