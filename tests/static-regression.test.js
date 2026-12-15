@@ -753,12 +753,12 @@ assert.equal((riwayatSnapshotCode.match(/konsinyasiData\.forEach\(k =>/g) || [])
   const submitRekapStart = backend.indexOf('function apiSubmitRekap(');
   const submitRekapEnd = backend.indexOf('\nfunction ', submitRekapStart + 10);
   const submitRekapCode = backend.slice(submitRekapStart, submitRekapEnd);
-  assert.equal((submitRekapCode.match(/getSheetData\\('BayarTitipanKaryawan'\\)/g) || []).length, 1,
+  assert.equal((submitRekapCode.match(/getSheetData\('BayarTitipanKaryawan'\)/g) || []).length, 1,
     'Daily report submission must read BayarTitipanKaryawan once');
-  has(submitRekapCode, /const bayarTitipanData = getSheetData\\('BayarTitipanKaryawan'\\)/,
+  has(submitRekapCode, /const bayarTitipanData = getSheetData\('BayarTitipanKaryawan'\)/,
     'Daily report submission must create its fresh payment snapshot after locking');
-  has(submitRekapCode, /const allRelevantPayments = bayarTitipanData\\.filter/,
+  has(submitRekapCode, /const allRelevantPayments = bayarTitipanData\.filter/,
     'All relevant supplier payments must reuse the locked snapshot');
-  has(submitRekapCode, /_clearSheetCache\\('BayarTitipanKaryawan'\\);[\\s\\S]*?const bayarTitipanData/,
+  has(submitRekapCode, /_clearSheetCache\('BayarTitipanKaryawan'\);[\s\S]*?const bayarTitipanData/,
     'The payment snapshot must be read after clearing the execution cache under lock');
 }
