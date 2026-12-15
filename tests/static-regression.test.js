@@ -19,6 +19,11 @@ for (const action of ['getHariEfektif', 'rekapPayroll', 'getPayrollHistory', 'ge
 
 has(frontend, /PREFIX: 'mem_v2_'/, 'New cache namespace must invalidate legacy long-lived browser cache');
 has(frontend, /const cacheTtl = 60 \* 1000;/, 'Operational tab cache must be short-lived');
+const autoLoginCode = frontend.slice(frontend.indexOf('async function tryAutoLogin()'), frontend.indexOf('async function bootstrap()'));
+assert.match(autoLoginCode, /Promise\.allSettled\(\s*\[\s*api\('bootstrap'[\s\S]*?api\('getMe'/,
+  'Auto-login must request bootstrap data and session identity concurrently');
+assert.match(autoLoginCode, /if \(meResult\.status === 'rejected'\)[\s\S]*?S\.user = meResult\.value[\s\S]*?if \(bootstrapResult\.status === 'rejected'\)/,
+  'Auto-login must preserve identity and offline fallback handling when bootstrap fails');
 has(frontend, /persist: false/, 'Operational tab cache must not persist across browser sessions');
 has(frontend, /inflight: \{\}/, 'API cache must track concurrent requests by cache key');
 has(frontend, /if \(MEM\.inflight\[key\]\) return MEM\.inflight\[key\]/, 'Concurrent requests with the same cache key must share one network request');
