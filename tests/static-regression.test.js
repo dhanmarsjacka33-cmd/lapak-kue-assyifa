@@ -714,3 +714,16 @@ const distributionFunction = backend.slice(distributionStart, distributionEnd);
 assert.ok(distributionFunction.includes("tipe:'Drop-Reversal'") && distributionFunction.includes('ledgerChanges.push'), 'Distribution revisions must preserve reversal ledger entries');
 assert.ok(distributionFunction.includes("tipe:'Drop'") && distributionFunction.includes('ledgerChanges.push'), 'New distribution rows must preserve drop ledger entries');
 assert.ok(distributionFunction.includes('appendStockChangesBatch_(ledgerChanges)'), 'Distribution stock ledger must be appended in one batch');
+
+
+// Supplier payment history must reuse one Konsinyasi snapshot for legacy grouping
+// and validating allocations from the dedicated admin payment book.
+const supplierHistoryStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
+const supplierHistoryEnd = backend.indexOf('\nfunction ', supplierHistoryStart + 10);
+const supplierHistoryCode = backend.slice(supplierHistoryStart, supplierHistoryEnd);
+assert.equal((supplierHistoryCode.match(/getSheetData\('Konsinyasi'\)/g) || []).length, 1,
+  'Supplier payment history must read Konsinyasi once and reuse the snapshot');
+has(supplierHistoryCode, /const konsinyasiData = getSheetData\('Konsinyasi'\)/,
+  'Supplier payment history must create a single Konsinyasi snapshot');
+assert.equal((supplierHistoryCode.match(/konsinyasiData\.forEach\(k =>/g) || []).length, 2,
+  'Supplier payment history must preserve legacy grouping and invoice-map passes over the same snapshot');
