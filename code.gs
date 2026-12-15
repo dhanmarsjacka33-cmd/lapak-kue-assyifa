@@ -2485,12 +2485,10 @@ function apiSubmitRekap(token, payload) {
   }
 
   // v5.11 — Feature A: Ambil SEMUA bayar titipan yang belum ter-link (carry-over bila bayar setelah submit)
-  let rejectedSetoranIds = getRejectedSetoranIdMap_(sess.lapakId);
-  let bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b =>
-    String(b.lapakId) === String(sess.lapakId) &&
-    (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) &&
-    String(b.status || 'Active') === 'Active'
-  );
+  // Data pembayaran hanya diperlukan setelah lock didapat; jangan baca snapshot
+  // awal yang nantinya dibuang dan dibaca ulang.
+  let rejectedSetoranIds = {};
+  let bayarTitipanHariIni = [];
   // Pembayaran supplier adalah metadata metode pembayaran, bukan potongan kedua dari penerimaan karyawan.
 
   for (const p of pengeluaranList) {
@@ -2508,7 +2506,8 @@ function apiSubmitRekap(token, payload) {
     _clearSheetCache('BayarTitipanKaryawan');
     _clearSheetCache('Setoran');
     rejectedSetoranIds = getRejectedSetoranIdMap_(sess.lapakId);
-    bayarTitipanHariIni = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) && String(b.status || 'Active') === 'Active');
+    const bayarTitipanData = getSheetData('BayarTitipanKaryawan');
+    bayarTitipanHariIni = bayarTitipanData.filter(b => String(b.lapakId) === String(sess.lapakId) && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)]) && String(b.status || 'Active') === 'Active');
     const setoranHariIni = getSheetData('Setoran').filter(x => formatDate(x.tanggal)===tgl && String(x.lapakId)===String(sess.lapakId));
     if (setoranHariIni.some(isDailySetoran_)) return {success:false,message:'Rekap harian sudah dikirim.'};
     const supplierRowsHariIni = setoranHariIni.filter(isSupplierSetoran_);
@@ -2521,7 +2520,7 @@ function apiSubmitRekap(token, payload) {
     const supplierRowsAktif = latestSupplierReports;
     for (const it of items) { const k = katMap[String(it.katalogId)]; if (k && supplierIdSudahDikirim[String(k.supplierId)]) return {success:false,message:'Produk supplier yang sudah dikirim terpisah tidak boleh masuk lagi ke rekap harian.'}; }
     const linkedSupplierIds = {}; supplierRowsAktif.forEach(x => { linkedSupplierIds[String(x.id)] = true; });
-    const allRelevantPayments = getSheetData('BayarTitipanKaryawan').filter(b => String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active' && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)] || linkedSupplierIds[String(b.setoranId)]));
+    const allRelevantPayments = bayarTitipanData.filter(b => String(b.lapakId) === String(sess.lapakId) && String(b.status || 'Active') === 'Active' && (!b.setoranId || b.setoranId === '' || rejectedSetoranIds[String(b.setoranId)] || linkedSupplierIds[String(b.setoranId)]));
     const totalTitipanTunai = allRelevantPayments.filter(b => String(b.metode || 'Tunai') === 'Tunai').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
     const totalTitipanQris = allRelevantPayments.filter(b => String(b.metode || '') === 'QRIS').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
     const totalTitipanTransfer = allRelevantPayments.filter(b => String(b.metode || '') === 'Transfer').reduce((sum,b) => sum + toPosNum(b.totalBayar),0);
