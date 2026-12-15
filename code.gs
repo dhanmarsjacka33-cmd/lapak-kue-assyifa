@@ -3236,14 +3236,20 @@ function apiGetAdminDashboard(token) {
 }
 function apiGetSetoranList(token, filter) {
   requireRole(token, ['admin']);
-  // Migrasikan header saat admin membuka antrean, sebelum data dibaca.
-  // Submit karyawan tetap memiliki migrasi yang sama sebagai pengaman kedua.
-  const schemaLock = LockService.getScriptLock();
-  if (!schemaLock.tryLock(CONFIG.LOCK_TIMEOUT)) throw new Error('Sistem sedang sibuk. Migrasi Setoran belum dijalankan; coba buka kembali menu Setoran.');
-  try {
-    ensureSetoranSchemaNonDestructive_();
-  } finally {
-    schemaLock.releaseLock();
+  // Jalur cepat: skema yang sudah lengkap tidak perlu mengambil script lock.
+  // Lock hanya digunakan saat header legacy memang masih perlu dimigrasikan.
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const schemaReady =
+    hasHeaders(ss.getSheetByName('Setoran'), ['id','tanggal','lapakId','userId','totalTunai','totalQris','totalTransfer','totalSistem','pengeluaran','expectedSetoran','uangDisetor','selisih','status','jenisLaporan','supplierId','supplierNama','approvedAt','approvedBy']) &&
+    hasHeaders(ss.getSheetByName('SetoranDetail'), ['id','setoranId','katalogId','qtyDrop','qtySisa','qtyLaku','hargaJual','hargaBeli','subtotal','tipePelanggan']);
+  if (!schemaReady) {
+    const schemaLock = LockService.getScriptLock();
+    if (!schemaLock.tryLock(CONFIG.LOCK_TIMEOUT)) throw new Error('Sistem sedang sibuk. Migrasi Setoran belum dijalankan; coba buka kembali menu Setoran.');
+    try {
+      ensureSetoranSchemaNonDestructive_();
+    } finally {
+      schemaLock.releaseLock();
+    }
   }
   filter = filter || {};
   const titipanTotals = buildTitipanTotalsBySetoran();
