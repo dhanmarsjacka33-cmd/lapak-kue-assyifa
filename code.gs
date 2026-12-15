@@ -4844,7 +4844,8 @@ function apiGetRiwayatBayarSupplier(token, filter) {
   const lapakMap = {}; getSheetData('Lapak').forEach(l => lapakMap[l.id] = l.nama);
   const kasMap = {}; getSheetData('Kas').forEach(k => kasMap[String(k.id)] = k);
   const grouped = {};
-  getSheetData('Konsinyasi').forEach(k => {
+  const konsinyasiData = getSheetData('Konsinyasi');
+  konsinyasiData.forEach(k => {
     if (k.status !== 'Bayar') return;
     const kasId = String(k.kasId || '');
     // Legacy admin history is shown only for records linked to a real Kas row.
@@ -4869,7 +4870,7 @@ function apiGetRiwayatBayarSupplier(token, filter) {
     });
   });
   const invoiceMap = {};
-  getSheetData('Konsinyasi').forEach(k => { invoiceMap[String(k.id)] = k; });
+  konsinyasiData.forEach(k => { invoiceMap[String(k.id)] = k; });
   const adminPaymentSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('PembayaranSupplierAdmin');
   if (adminPaymentSheet && adminPaymentSheet.getLastRow() > 1) {
     getSheetData('PembayaranSupplierAdmin').forEach(p => {
