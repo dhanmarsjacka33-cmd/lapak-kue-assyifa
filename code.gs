@@ -2641,37 +2641,56 @@ function apiSubmitRekap(token, payload) {
         const bData = bayarSheet.getDataRange().getValues();
         const bH = bData[0].map(x => String(x).trim());
         const bId = bH.indexOf('id'), bSetoran = bH.indexOf('setoranId');
+        if (bId < 0 || bSetoran < 0) throw new Error('Kolom ID atau setoranId pembayaran titipan tidak tersedia.');
+        const paymentRowById = {};
+        for (let i = 1; i < bData.length; i++) {
+          const id = String(bData[i][bId] || '');
+          if (id) paymentRowById[id] = i + 1;
+        }
         bayarTitipanHariIni.forEach(b => {
-          for (let i = 1; i < bData.length; i++) {
-            if (String(bData[i][bId]) === String(b.id)) {
-              if (bSetoran >= 0) journalSetValue(journal, bayarSheet, i + 1, bSetoran + 1, setoranId);
-              break;
-            }
-          }
+          const row = paymentRowById[String(b.id)];
+          if (row) journalSetValue(journal, bayarSheet, row, bSetoran + 1, setoranId);
         });
       }
     }
 
-    details.forEach(d => { if (d.qtyLaku > 0) catatKartuStok(d.katalogId, sess.lapakId, 'Terjual', 0, d.qtyLaku, setoranId, 'Laku'); });
+    const stockChanges = details.filter(d => d.qtyLaku > 0).map(d => ({
+      katalogId:d.katalogId, lapakId:sess.lapakId, tipe:'Terjual',
+      masuk:0, keluar:d.qtyLaku, refId:setoranId, keterangan:'Laku'
+    }));
+    appendStockChangesBatch_(stockChanges);
     if (pengeluaranList.length) {
       const pRows = pengeluaranList.map(p => ({id:'P'+Utilities.getUuid().slice(0,8).toUpperCase(),setoranId,keterangan:String(p.keterangan||''),kategori:String(p.kategori||'Lain'),nominal:toPosNum(p.nominal)}));
       appendObjectsByHeaders(pengSheet,pRows);
     }
     const konsinyasiSheet = ss.getSheetByName('Konsinyasi');
     if (konsinyasiSheet) {
+      const konsinyasiData = konsinyasiSheet.getDataRange().getValues();
+      const konsinyasiHeaders = konsinyasiData[0].map(x => String(x).trim());
+      const iCatatan = konsinyasiHeaders.indexOf('catatan');
+      const iKonsinyasiId = konsinyasiHeaders.indexOf('id');
+      const iKonsinyasiSetoran = konsinyasiHeaders.indexOf('setoranId');
+      if (iCatatan < 0 || iKonsinyasiId < 0 || iKonsinyasiSetoran < 0) {
+        throw new Error('Kolom draft/tagihan supplier tidak lengkap.');
+      }
+      const draftRowByCatalog = {};
+      const markerPrefix = 'DRAFT_REKAP|' + tgl + '|' + sess.lapakId + '|';
+      for (let ri = 1; ri < konsinyasiData.length; ri++) {
+        const note = String(konsinyasiData[ri][iCatatan] || '');
+        if (note.indexOf(markerPrefix) !== 0) continue;
+        const catalogId = note.slice(markerPrefix.length).split('|')[0];
+        if (draftRowByCatalog[catalogId]) throw new Error('Draft ganda ditemukan untuk item ' + catalogId + '. Minta admin memeriksa data.');
+        draftRowByCatalog[catalogId] = ri + 1;
+      }
       const kRows = [];
       details.forEach(d => {
         if (d.qtyLaku <= 0) return;
         const k = katMap[d.katalogId]; if (!k) return;
         const supplier = supMap[k.supplierId]; if (!supplier) return;
         if ((supplier.tipeTransaksi || 'BeliPutus') !== 'TitipJual') return;
-        const marker = 'DRAFT_REKAP|' + tgl + '|' + sess.lapakId + '|' + d.katalogId;
-        const existingDraft = getSheetData('Konsinyasi').find(x => String(x.catatan||'').indexOf(marker)===0);
-        if (existingDraft) {
-          const draftData = konsinyasiSheet.getDataRange().getValues();
-          const draftHeaders = draftData[0].map(x=>String(x).trim());
-          const iDraftId=draftHeaders.indexOf('id'), iDraftSetoran=draftHeaders.indexOf('setoranId');
-          if(iDraftSetoran>=0) for(let ri=1;ri<draftData.length;ri++) if(String(draftData[ri][iDraftId])===String(existingDraft.id)){journalSetValue(journal, konsinyasiSheet, ri+1, iDraftSetoran+1, setoranId);break;}
+        const existingRow = draftRowByCatalog[String(d.katalogId)];
+        if (existingRow) {
+          journalSetValue(journal, konsinyasiSheet, existingRow, iKonsinyasiSetoran + 1, setoranId);
           return;
         }
         const hargaTitip = Number(k.hargaBeli) || 0;
