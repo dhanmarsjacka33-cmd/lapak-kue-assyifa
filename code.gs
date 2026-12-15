@@ -2866,13 +2866,16 @@ function apiKaryawanBayarSupplier(token, payload) {
       return {success:false,message:'Struktur sheet pembayaran titipan belum lengkap. Tidak ada perubahan yang dilakukan.'};
     }
     const data = ks.getDataRange().getValues(), h = data[0].map(x => String(x).trim());
+    const invoiceRowById = {};
+    for (let r = 1; r < data.length; r++) { const id = String(data[r][h.indexOf('id')]); if (invoiceRowById[id] === undefined) invoiceRowById[id] = data[r]; }
     const iId=h.indexOf('id'), iSupplier=h.indexOf('supplierId'), iLapak=h.indexOf('lapakId');
     const iStatus=h.indexOf('status'), iUtang=h.indexOf('utang'), iBayarAt=h.indexOf('bayarAt');
     const iBayarBy=h.indexOf('bayarBy'), iCatatan=h.indexOf('catatan');
     const iQtyLaku=h.indexOf('qtyLaku'), iHargaTitip=h.indexOf('hargaTitip');
     const iSetoran=h.indexOf('setoranId'), iKatalog=h.indexOf('katalogId');
     const paidAmountById = {};
-    const activePayments = (getSheetData('BayarTitipanKaryawan') || []).filter(b =>
+    const paymentRows = getSheetData('BayarTitipanKaryawan') || [];
+    const activePayments = paymentRows.filter(b =>
       String(b.lapakId)===String(lapakId) && String(b.supplierId)===supplierId &&
       String(b.status || 'Active')==='Active'
     );
@@ -2890,7 +2893,7 @@ function apiKaryawanBayarSupplier(token, payload) {
         let remainingPayment=Math.max(0,Number(b.totalBayar)||0);
         raw.split(',').map(x=>x.trim()).filter(Boolean).forEach(id=>{
           if(remainingPayment<=0) return;
-          const invoiceRow=data.find((row,idx)=>idx>0&&String(row[iId])===id);
+          const invoiceRow=invoiceRowById[id];
           if(!invoiceRow) return;
           const original=(Number(invoiceRow[iQtyLaku])||0)*(Number(invoiceRow[iHargaTitip])||0);
           const capacity=original>0?Math.max(0,original-(paidAmountById[id]||0)):Math.max(0,Number(invoiceRow[iUtang])||0);
@@ -2909,6 +2912,8 @@ function apiKaryawanBayarSupplier(token, payload) {
       if (!outstanding) continue;
       pendingRows.push({row:i+1,id:String(data[i][iId]),outstanding,qtyLaku:Number(data[i][iQtyLaku])||0,hargaTitip:Number(data[i][iHargaTitip])||0,setoranId:String(data[i][iSetoran]||''),katalogId:String(data[i][iKatalog]||'')});
     }
+    const pendingRowById = {};
+    pendingRows.forEach(row => { pendingRowById[row.id] = row; });
     if (!pendingRows.length) return {success:false,message:'Tidak ada utang pending untuk supplier ini.'};
 
     // Penyesuaian jumlah tagihan harus dilakukan sebelum pembayaran pertama pada invoice tersebut.
@@ -2924,9 +2929,12 @@ function apiKaryawanBayarSupplier(token, payload) {
       const detailSheet=ss.getSheetByName('SetoranDetail');
       if(!detailSheet) return {success:false,message:'Data rincian setoran tidak ditemukan. Penyesuaian sisa kue dibatalkan.'};
       const detailData=detailSheet.getDataRange().getValues(), detailHeaders=detailData[0].map(x=>String(x).trim());
+      const detailRowByKey = {};
+      const diSetoranKey=detailHeaders.indexOf('setoranId'), diKatalogKey=detailHeaders.indexOf('katalogId');
+      for(let r=1;r<detailData.length;r++){const key=String(detailData[r][diSetoranKey])+'|'+String(detailData[r][diKatalogKey]);if(detailRowByKey[key]===undefined)detailRowByKey[key]=r;}
       const diSetoran=detailHeaders.indexOf('setoranId'), diKatalog=detailHeaders.indexOf('katalogId'), diDrop=detailHeaders.indexOf('qtyDrop'), diSisa=detailHeaders.indexOf('qtySisa'), diLaku=detailHeaders.indexOf('qtyLaku');
       if([diSetoran,diKatalog,diDrop,diSisa,diLaku].some(i=>i<0)) return {success:false,message:'Kolom rincian stok tidak lengkap. Penyesuaian sisa kue dibatalkan.'};
-      const paidRows=getSheetData('BayarTitipanKaryawan').filter(x=>String(x.lapakId)===String(lapakId)&&String(x.supplierId)===supplierId&&String(x.status||'Active')==='Active');
+      const paidRows=paymentRows.filter(x=>String(x.lapakId)===String(lapakId)&&String(x.supplierId)===supplierId&&String(x.status||'Active')==='Active');
       const paidIds={};
       paidRows.forEach(x=>{
         const raw=String(x.konsinyasiIds||'');
@@ -2934,7 +2942,7 @@ function apiKaryawanBayarSupplier(token, payload) {
         else raw.split(',').map(v=>v.trim()).filter(Boolean).forEach(id=>paidIds[id]=true);
       });
       for(const id of Object.keys(adjustmentMap)){
-        const row=pendingRows.find(x=>x.id===id);
+        const row=pendingRowById[id];
         if(!row) return {success:false,message:'Item tagihan tidak ditemukan pada supplier ini. Muat ulang data.'};
         if(row.setoranId) return {success:false,message:'Laporan lapak sudah dikirim. Karyawan tidak dapat mengubah jumlah atau sisa invoice ini secara langsung. Hubungi admin untuk koreksi dengan persetujuan admin.'};
         // Jika ada invoice saudara untuk draft supplier/produk/periode yang sama yang sudah dibayar,
@@ -2948,7 +2956,7 @@ function apiKaryawanBayarSupplier(token, payload) {
         );
         if(paidSibling) return {success:false,message:'Ditemukan invoice lain untuk transaksi supplier/produk yang sama yang sudah menerima pembayaran. Jangan ubah atau bayar tagihan ini. Ajukan koreksi kepada admin agar pembayaran lama tetap diperhitungkan.'};
         if(paidIds[id]) return {success:false,message:'Jumlah produk '+id+' tidak dapat diubah karena sudah pernah menerima pembayaran. Selesaikan atau batalkan pembayaran sebelumnya terlebih dahulu.'};
-        const detailIndex=detailData.findIndex((d,i)=>i>0&&String(d[diSetoran])===row.setoranId&&String(d[diKatalog])===row.katalogId);
+        const detailIndex=detailRowByKey[String(row.setoranId)+'|'+String(row.katalogId)];
         if(detailIndex<1) return {success:false,message:'Rincian stok untuk '+id+' tidak ditemukan. Muat ulang data.'};
         const qtyDrop=Number(detailData[detailIndex][diDrop])||0, qtySisa=qtyDrop-adjustmentMap[id];
         if(!Number.isSafeInteger(qtyDrop)||qtyDrop<0||adjustmentMap[id]>qtyDrop) return {success:false,message:'Jumlah kue terjual melebihi jumlah yang diterima untuk '+id+'.'};
@@ -2992,7 +3000,7 @@ function apiKaryawanBayarSupplier(token, payload) {
     const journal=beginWriteJournal(['Konsinyasi','BayarTitipanKaryawan','SetoranDetail']);
     try {
       Object.keys(adjustmentMap).forEach(id=>{
-        const item=pendingRows.find(x=>x.id===id);
+        const item=pendingRowById[id];
         if(!item) return;
         journalSetValue(journal,ks,item.row,h.indexOf('qtyLaku')+1,item.qtyLaku);
         journalSetValue(journal,ks,item.row,iUtang+1,item.outstanding);
