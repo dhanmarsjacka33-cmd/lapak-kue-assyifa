@@ -2114,10 +2114,17 @@ async function tryAutoLogin() {
   if (cachedLapak) S.lapak = cachedLapak;
   if (cachedDash) S.dash = cachedDash;
   try {
-    const res = await api('bootstrap', { token: S.token });
-    S.user = await api('getMe', { token: S.token });
+    // Bootstrap dan identitas sesi tidak saling bergantung; ambil bersamaan
+    // agar login ulang tidak menunggu dua perjalanan jaringan secara berurutan.
+    const [bootstrapResult, meResult] = await Promise.allSettled([
+      api('bootstrap', { token: S.token }),
+      api('getMe', { token: S.token })
+    ]);
+    if (meResult.status === 'rejected') throw meResult.reason;
+    S.user = meResult.value;
     if (!S.user) throw new Error('UNAUTHORIZED');
-    applyBootstrap(res);
+    if (bootstrapResult.status === 'rejected') throw bootstrapResult.reason;
+    applyBootstrap(bootstrapResult.value);
     if (S.user.role === 'karyawan') await initKaryawan();
     render();
   } catch (e) {
