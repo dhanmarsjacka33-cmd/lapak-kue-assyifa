@@ -645,3 +645,12 @@ has(bulkPayrollCode, /writeColumnUpdatesInRuns_\(kasbonSheet, kGajiId \+ 1, gaji
   'Bulk payroll must batch Kasbon salary-link updates');
 
 console.log('PASS: all Lapak Kue static regression checks');
+
+
+const distributionStart = backend.indexOf('function apiSaveDistribusi(');
+const distributionEnd = backend.indexOf('\n}', distributionStart);
+assert.ok(distributionStart >= 0 && distributionEnd > distributionStart, 'Distribution save API must exist');
+const distributionFunction = backend.slice(distributionStart, distributionEnd);
+assert.ok(distributionFunction.includes("tipe:'Drop-Reversal'") && distributionFunction.includes('ledgerChanges.push'), 'Distribution revisions must preserve reversal ledger entries');
+assert.ok(distributionFunction.includes("tipe:'Drop'") && distributionFunction.includes('ledgerChanges.push'), 'New distribution rows must preserve drop ledger entries');
+assert.ok(distributionFunction.includes('appendStockChangesBatch_(ledgerChanges)'), 'Distribution stock ledger must be appended in one batch');
