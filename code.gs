@@ -3955,15 +3955,23 @@ function apiBayarGajiBulk(token, payload) {
     const items = Array.isArray(payload.items) ? payload.items : [];
     const periode = String(payload.periode || todayStr());
     if (!items.length) return { success: false, message: 'Tidak ada yang dipilih.' };
-    const kasbonSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Kasbon');
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const kasbonSheet = ss.getSheetByName('Kasbon');
     const kasbonData = kasbonSheet.getDataRange().getValues();
     const kh = kasbonData[0];
     const kUser = kh.indexOf('userId'), kStatus = kh.indexOf('status'), kTipe = kh.indexOf('tipe');
     const kNominal = kh.indexOf('nominal'), kGajiId = kh.indexOf('gajiId');
-    const kasSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Kas');
-    const gajiSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Gaji');
-    const userMap = {}; getSheetData('Users').forEach(u => userMap[u.id] = u.name);
-    const results = []; let grandTotal = 0, grandPotongan = 0;
+    const kasSheet = ss.getSheetByName('Kas');
+    const kasData = kasSheet.getDataRange().getValues();
+    const iSaldo = kasData[0].indexOf('saldo');
+    let saldoBerjalan = kasData.length > 1 ? Number(kasData[kasData.length - 1][iSaldo]) || 0 : 0;
+    const gajiSheet = ss.getSheetByName('Gaji');
+    const userMap = {};
+    getSheetData('Users').forEach(u => userMap[u.id] = u.name);
+    const results = [];
+    const kasRows = [], gajiRows = [];
+    const statusUpdates = new Map(), gajiIdUpdates = new Map();
+    let grandTotal = 0, grandPotongan = 0;
     for (const it of items) {
       const userId = it.userId, gajiPokok = toPosNum(it.gajiPokok), tunjangan = toPosNum(it.tunjangan), bonus = toPosNum(it.bonus);
       if (!userId || gajiPokok <= 0) continue;
@@ -3971,24 +3979,35 @@ function apiBayarGajiBulk(token, payload) {
       const rowsToLunas = [];
       for (let i = 1; i < kasbonData.length; i++) {
         if (String(kasbonData[i][kUser]) === String(userId) && kasbonData[i][kStatus] === 'Outstanding' && kasbonData[i][kTipe] === 'Kasbon') {
-          potonganKasbon += Number(kasbonData[i][kNominal]) || 0; rowsToLunas.push(i + 1);
+          potonganKasbon += Number(kasbonData[i][kNominal]) || 0;
+          rowsToLunas.push(i + 1);
         }
       }
       const gajiBersih = Math.max(0, gajiPokok + tunjangan + bonus - potonganKasbon);
       let kasId = '';
       if (gajiBersih > 0) {
-        const kasData = kasSheet.getDataRange().getValues();
-        const iSaldo = kasData[0].indexOf('saldo');
-        const saldoLama = kasData.length > 1 ? Number(kasData[kasData.length - 1][iSaldo]) || 0 : 0;
         kasId = 'KS' + Utilities.getUuid().slice(0, 8).toUpperCase();
-        appendObjectsByHeaders(kasSheet,[{id:kasId,tanggal:new Date(),keterangan:'Gaji '+(userMap[userId]||userId)+' ('+periode+')',tipe:'Keluar',kategori:'Gaji',nominal:gajiBersih,saldo:saldoLama-gajiBersih}]);
+        saldoBerjalan -= gajiBersih;
+        kasRows.push({
+          id:kasId, tanggal:new Date(),
+          keterangan:'Gaji '+(userMap[userId]||userId)+' ('+periode+')',
+          tipe:'Keluar', kategori:'Gaji', nominal:gajiBersih, saldo:saldoBerjalan
+        });
       }
       const gajiId = 'G' + Utilities.getUuid().slice(0, 8).toUpperCase();
-      gajiSheet.appendRow([gajiId, new Date(), userId, periode, gajiPokok, potonganKasbon, tunjangan + bonus, gajiBersih, kasId, String(it.catatan || ''), sess.username]);
-      rowsToLunas.forEach(r => { kasbonSheet.getRange(r, kStatus + 1).setValue('Lunas'); if (kGajiId >= 0) kasbonSheet.getRange(r, kGajiId + 1).setValue(gajiId); });
+      gajiRows.push([gajiId, new Date(), userId, periode, gajiPokok, potonganKasbon, tunjangan + bonus, gajiBersih, kasId, String(it.catatan || ''), sess.username]);
+      rowsToLunas.forEach(r => {
+        statusUpdates.set(r, 'Lunas');
+        if (kGajiId >= 0) gajiIdUpdates.set(r, gajiId);
+      });
       results.push({ userId, gajiBersih, potonganKasbon });
-      grandTotal += gajiBersih; grandPotongan += potonganKasbon;
+      grandTotal += gajiBersih;
+      grandPotongan += potonganKasbon;
     }
+    if (kasRows.length) appendObjectsByHeaders(kasSheet, kasRows);
+    if (gajiRows.length) gajiSheet.getRange(gajiSheet.getLastRow() + 1, 1, gajiRows.length, gajiRows[0].length).setValues(gajiRows);
+    if (statusUpdates.size) writeColumnUpdatesInRuns_(kasbonSheet, kStatus + 1, statusUpdates);
+    if (gajiIdUpdates.size) writeColumnUpdatesInRuns_(kasbonSheet, kGajiId + 1, gajiIdUpdates);
     _clearSheetCache();
     return { success: true, message: results.length + ' gaji dibayar. Total: ' + grandTotal, count: results.length, total: grandTotal, potongan: grandPotongan, details: results };
   } finally { lock.releaseLock(); }
