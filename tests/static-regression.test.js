@@ -561,6 +561,8 @@ assert.match(setoranDetailCode, /supplierNama = supplierNameById\[String\(d\.sup
   'Setoran detail must resolve supplier names through the prebuilt index');
 assert.match(setoranDetailCode, /if \(!Object\.prototype\.hasOwnProperty\.call\(supplierNameById, id\)\)/,
   'Supplier name index must preserve first-match behavior for duplicate supplier IDs');
+assert.match(setoranDetailCode, /if \(pembelianSusulan\.length\) \{[\s\S]*?getSheetData\('Suppliers'\)\.forEach/,
+  'Setoran detail must skip reading supplier data when there are no follow-up purchases');
 const healthEndpointStart = backend.indexOf('function doGet()');
 const healthEndpointEnd = backend.indexOf('function doPost(', healthEndpointStart);
 const healthEndpoint = backend.slice(healthEndpointStart, healthEndpointEnd);
