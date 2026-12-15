@@ -2007,6 +2007,63 @@ function apiGetMyPayrollSummary(token, bulan) {
   };
 }
 
+// Batch ledger writer: saldo dihitung sekali per katalog, lalu seluruh baris ditulis sekaligus.
+function appendStockChangesBatch_(changes) {
+  if (!changes || !changes.length) return;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('KartuStok');
+  if (!sheet) return;
+  const data = sheet.getDataRange().getValues();
+  const headers = data.length ? data[0].map(x => String(x).trim()) : [];
+  const ix = name => headers.indexOf(name);
+  const iKat = ix('katalogId'), iMasuk = ix('masuk'), iKeluar = ix('keluar');
+  const saldoByCatalog = {};
+  for (let i = 1; i < data.length; i++) {
+    const key = String(data[i][iKat]);
+    saldoByCatalog[key] = (saldoByCatalog[key] || 0) + (Number(data[i][iMasuk]) || 0) - (Number(data[i][iKeluar]) || 0);
+  }
+  const rows = changes.map(change => {
+    const key = String(change.katalogId);
+    const masuk = Number(change.masuk) || 0, keluar = Number(change.keluar) || 0;
+    saldoByCatalog[key] = (saldoByCatalog[key] || 0) + masuk - keluar;
+    return {
+      id:'KS'+Utilities.getUuid().slice(0,8).toUpperCase(), tanggal:new Date(),
+      katalogId:change.katalogId, lapakId:change.lapakId || '', tipe:change.tipe,
+      masuk, keluar, saldo:saldoByCatalog[key], refId:change.refId || '',
+      keterangan:String(change.keterangan || '')
+    };
+  });
+  appendObjectsByHeaders(sheet, rows);
+}
+
+function appendStockAuditsBatch_(audits) {
+  if (!audits || !audits.length) return;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('StokAudit');
+  if (!sheet) throw new Error('Sheet StokAudit belum tersedia. Jalankan upgradeDatabase_v511().');
+  const now = new Date();
+  appendObjectsByHeaders(sheet, audits.map(a => ({
+    id:'SA'+Utilities.getUuid().slice(0,8).toUpperCase(), waktu:now,
+    katalogId:a.katalogId, namaItem:a.namaItem, lapakId:a.lapakId,
+    stokLama:a.stokLama, stokBaru:a.stokBaru,
+    userId:a.sess.id, user:a.sess.name || a.sess.username, role:a.sess.role
+  })));
+}
+
+function writeColumnUpdatesInRuns_(sheet, column, updates) {
+  if (!updates || !updates.size) return;
+  const rows = Array.from(updates.keys()).sort((a,b) => a-b);
+  let start = rows[0], previous = rows[0], values = [[updates.get(rows[0])]];
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (row === previous + 1) values.push([updates.get(row)]);
+    else {
+      sheet.getRange(start, column, values.length, 1).setValues(values);
+      start = row; values = [[updates.get(row)]];
+    }
+    previous = row;
+  }
+  sheet.getRange(start, column, values.length, 1).setValues(values);
+}
+
 function apiKaryawanInputDrop(token, items) {
   const sess = requireRole(token, ['karyawan']);
   const lock = LockService.getScriptLock();
@@ -2019,40 +2076,47 @@ function apiKaryawanInputDrop(token, items) {
     const sudahSubmit = getSheetData('Setoran').some(s => formatDate(s.tanggal) === tgl && String(s.lapakId) === String(lapakId) && isDailySetoran_(s));
     if (sudahSubmit) return { success: false, message: 'Laporan hari ini sudah dikirim.' };
     if (hasKonsinyasiRekapDraft(tgl, lapakId)) return { success: false, message: 'Stok drop tidak bisa diubah setelah tagihan titip jual disiapkan. Koreksi jumlah sisa pada form rekap.' };
+
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Distribusi');
     const data = sheet.getDataRange().getValues();
-    const h = data[0];
+    const h = data[0].map(x => String(x).trim());
     const iLapak = h.indexOf('lapakId'), iKat = h.indexOf('katalogId'), iTgl = h.indexOf('tanggal'), iQty = h.indexOf('qtyDrop');
     const katalogMap = {};
     getSheetData('Katalog').forEach(k => { katalogMap[String(k.id)] = k; });
-    const newRows = [];
+    const rowByCatalog = {};
+    for (let i = 1; i < data.length; i++) {
+      if (formatDate(data[i][iTgl]) === tgl && String(data[i][iLapak]) === String(lapakId)) {
+        const key = String(data[i][iKat]);
+        if (rowByCatalog[key] === undefined) rowByCatalog[key] = i + 1;
+      }
+    }
+    const newRows = [], qtyUpdates = new Map(), ledgerChanges = [], audits = [];
     (items || []).forEach(it => {
       const qty = toPosNum(it.qtyDrop);
       if (qty <= 0) return;
-      let found = false;
-      for (let i = 1; i < data.length; i++) {
-        if (formatDate(data[i][iTgl]) === tgl && String(data[i][iLapak]) === String(lapakId) && String(data[i][iKat]) === String(it.katalogId)) {
-          const oldQty = Number(data[i][iQty]) || 0;
-          const diff = qty - oldQty;
-          sheet.getRange(i + 1, iQty + 1).setValue(qty);
-          if (diff > 0) catatKartuStok(it.katalogId, lapakId, 'Drop-Adjust', diff, 0, '', 'Penyesuaian');
-          else if (diff < 0) catatKartuStok(it.katalogId, lapakId, 'Drop-Adjust', 0, -diff, '', 'Penyesuaian');
-          if (diff !== 0 && katalogMap[String(it.katalogId)]) {
-            catatAuditStok(it.katalogId, katalogMap[String(it.katalogId)].nama, lapakId, oldQty, qty, sess);
-          }
-          found = true; break;
-        }
-      }
-      if (!found) {
+      const key = String(it.katalogId);
+      const rowIndex = rowByCatalog[key];
+      if (rowIndex !== undefined) {
+        const oldQty = Number(data[rowIndex - 1][iQty]) || 0;
+        const diff = qty - oldQty;
+        qtyUpdates.set(rowIndex, qty);
+        if (diff > 0) ledgerChanges.push({ katalogId:it.katalogId, lapakId, tipe:'Drop-Adjust', masuk:diff, keluar:0, keterangan:'Penyesuaian' });
+        else if (diff < 0) ledgerChanges.push({ katalogId:it.katalogId, lapakId, tipe:'Drop-Adjust', masuk:0, keluar:-diff, keterangan:'Penyesuaian' });
+        if (diff !== 0 && katalogMap[key]) audits.push({ katalogId:it.katalogId, namaItem:katalogMap[key].nama, lapakId, stokLama:oldQty, stokBaru:qty, sess });
+      } else {
         newRows.push(['D' + Utilities.getUuid().slice(0, 8).toUpperCase(), tgl, lapakId, it.katalogId, qty, sess.username, new Date()]);
-        catatKartuStok(it.katalogId, lapakId, 'Drop', qty, 0, '', 'Drop karyawan');
+        ledgerChanges.push({ katalogId:it.katalogId, lapakId, tipe:'Drop', masuk:qty, keluar:0, keterangan:'Drop karyawan' });
       }
     });
+    writeColumnUpdatesInRuns_(sheet, iQty + 1, qtyUpdates);
     if (newRows.length) sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, newRows[0].length).setValues(newRows);
+    appendStockChangesBatch_(ledgerChanges);
+    appendStockAuditsBatch_(audits);
     _clearSheetCache();
     return { success: true, message: 'Stok tersimpan.' };
   } finally { lock.releaseLock(); }
 }
+
 function apiEditDropStok(token, items) {
   const sess = requireRole(token, ['karyawan']);
   const lapakId = String(sess.lapakId || '');
@@ -2075,7 +2139,7 @@ function apiEditDropStok(token, items) {
     const distribusiSheet = ss.getSheetByName('Distribusi');
     const data = distribusiSheet.getDataRange().getValues();
     const h = data[0].map(x => String(x).trim());
-    const iId = h.indexOf('id'), iTgl = h.indexOf('tanggal'), iLapak = h.indexOf('lapakId');
+    const iTgl = h.indexOf('tanggal'), iLapak = h.indexOf('lapakId');
     const iKat = h.indexOf('katalogId'), iQty = h.indexOf('qtyDrop');
     const iBy = h.indexOf('droppedBy'), iAt = h.indexOf('droppedAt');
     const katalog = {};
@@ -2092,35 +2156,44 @@ function apiEditDropStok(token, items) {
       }
       return { katalogId, qtyBaru, namaItem: katalog[katalogId].nama };
     });
+    const rowByCatalog = {};
+    for (let i = 1; i < data.length; i++) {
+      if (formatDate(data[i][iTgl]) === tgl && String(data[i][iLapak]) === lapakId) {
+        const key = String(data[i][iKat]);
+        if (rowByCatalog[key] === undefined) rowByCatalog[key] = i + 1;
+      }
+    }
+    const qtyUpdates = new Map(), byUpdates = new Map(), atUpdates = new Map();
+    const newRows = [], ledgerChanges = [], audits = [];
     let edited = 0;
-
-    for (const update of updates) {
+    updates.forEach(update => {
       const { katalogId, qtyBaru, namaItem } = update;
-      let rowIndex = -1;
-      for (let i = 1; i < data.length; i++) {
-        if (formatDate(data[i][iTgl]) === tgl && String(data[i][iLapak]) === lapakId && String(data[i][iKat]) === katalogId) {
-          rowIndex = i + 1;
-          break;
-        }
-      }
-      const stokLama = rowIndex > 0 ? Number(distribusiSheet.getRange(rowIndex, iQty + 1).getValue()) || 0 : 0;
-      if (stokLama === qtyBaru) continue;
-
-      if (rowIndex > 0) {
-        distribusiSheet.getRange(rowIndex, iQty + 1).setValue(qtyBaru);
-        if (iBy >= 0) distribusiSheet.getRange(rowIndex, iBy + 1).setValue(sess.username);
-        if (iAt >= 0) distribusiSheet.getRange(rowIndex, iAt + 1).setValue(new Date());
+      const rowIndex = rowByCatalog[katalogId];
+      const stokLama = rowIndex ? Number(data[rowIndex - 1][iQty]) || 0 : 0;
+      if (stokLama === qtyBaru) return;
+      if (rowIndex) {
+        qtyUpdates.set(rowIndex, qtyBaru);
+        if (iBy >= 0) byUpdates.set(rowIndex, sess.username);
+        if (iAt >= 0) atUpdates.set(rowIndex, new Date());
       } else if (qtyBaru > 0) {
-        distribusiSheet.appendRow(['D' + Utilities.getUuid().slice(0, 8).toUpperCase(), tgl, lapakId, katalogId, qtyBaru, sess.username, new Date()]);
+        newRows.push(['D' + Utilities.getUuid().slice(0, 8).toUpperCase(), tgl, lapakId, katalogId, qtyBaru, sess.username, new Date()]);
       }
-
       const delta = qtyBaru - stokLama;
       const refId = 'SA' + Utilities.getUuid().slice(0, 8).toUpperCase();
-      if (delta > 0) catatKartuStok(katalogId, lapakId, 'Drop-Edit', delta, 0, refId, 'Edit stok ' + stokLama + ' -> ' + qtyBaru);
-      else catatKartuStok(katalogId, lapakId, 'Drop-Edit', 0, Math.abs(delta), refId, 'Edit stok ' + stokLama + ' -> ' + qtyBaru);
-      catatAuditStok(katalogId, namaItem, lapakId, stokLama, qtyBaru, sess);
+      ledgerChanges.push({
+        katalogId, lapakId, tipe:'Drop-Edit',
+        masuk:delta > 0 ? delta : 0, keluar:delta < 0 ? Math.abs(delta) : 0,
+        refId, keterangan:'Edit stok ' + stokLama + ' -> ' + qtyBaru
+      });
+      audits.push({ katalogId, namaItem, lapakId, stokLama, stokBaru:qtyBaru, sess });
       edited++;
-    }
+    });
+    writeColumnUpdatesInRuns_(distribusiSheet, iQty + 1, qtyUpdates);
+    if (iBy >= 0) writeColumnUpdatesInRuns_(distribusiSheet, iBy + 1, byUpdates);
+    if (iAt >= 0) writeColumnUpdatesInRuns_(distribusiSheet, iAt + 1, atUpdates);
+    if (newRows.length) distribusiSheet.getRange(distribusiSheet.getLastRow() + 1, 1, newRows.length, newRows[0].length).setValues(newRows);
+    appendStockChangesBatch_(ledgerChanges);
+    appendStockAuditsBatch_(audits);
     _clearSheetCache();
     return { success: true, message: edited ? edited + ' perubahan stok tersimpan dan tercatat.' : 'Tidak ada perubahan stok.' };
   } finally { lock.releaseLock(); }
