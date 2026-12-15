@@ -538,6 +538,11 @@ has(backend, /function ensureSetoranSchemaNonDestructive_\(\)[\s\S]*?SetoranDeta
   'Setoran schema migration must cover both header and detail sheets');
 has(backend, /function apiGetSetoranList\(token, filter\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)[\s\S]*?buildTitipanTotalsBySetoran\(\)/,
   'Opening the admin setoran queue must migrate the schema before reading records');
+const setoranListCode = backend.slice(backend.indexOf('function apiGetSetoranList(token, filter)'), backend.indexOf('function apiGetSetoranDetail(token, setoranId)'));
+assert.match(setoranListCode, /const schemaReady =\s*hasHeaders\([\s\S]*?if \(!schemaReady\) \{[\s\S]*?try \{\s*ensureSetoranSchemaNonDestructive_\(\)/,
+  'Setoran list must skip schema migration lock when required headers are already present');
+assert.match(setoranListCode, /if \(!schemaReady\)[\s\S]*?getScriptLock\(\)/,
+  'Setoran schema lock must only be acquired when migration is needed');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
 const healthEndpointStart = backend.indexOf('function doGet()');
