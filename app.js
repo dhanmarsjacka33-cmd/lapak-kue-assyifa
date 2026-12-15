@@ -601,16 +601,18 @@ function renderDropForm(d) {
   const currentQty = {};
   (d.distribusi || []).forEach(it => { currentQty[String(it.katalogId)] = Number(it.qtyDrop) || 0; });
   const editing = !!d.editingDrop;
+  const filledCount = katalog.filter(k => (editing ? (currentQty[String(k.id)] || 0) : 0) > 0).length;
   if (!katalog.length) return `<div class="card empty">${ico('box','ico')}<p>Katalog kosong.</p></div>`;
   return `
     <div class="card" style="border:1.5px solid var(--amber);background:var(--amber-50)">
       <div class="card-title" style="color:var(--amber-600)">${ico('boxes')} ${editing ? 'Edit Drop Stok' : 'Input Stok Diterima'}</div>
       <p class="text-xs text-gray mb-3">${editing ? 'Perbarui jumlah stok yang diterima di lapak. Jumlah lama tetap ditampilkan; ubah hanya item yang perlu.' : 'Masukkan jumlah kue yang Anda terima pagi ini.'}</p>
-      <div class="field mb-3">
+      <div class="field mb-2">
         <input type="search" class="input" data-drop-search placeholder="Cari nama kue atau supplier..." autocomplete="off">
       </div>
+      <div class="entry-progress text-xs text-gray" data-drop-count>${filledCount} dari ${katalog.length} produk diisi</div>
       ${katalog.map(k => `
-        <div class="row-between" data-drop-row data-name="${esc((k.nama || '') + ' ' + (k.supplierNama || ''))}" style="padding:10px 0;border-bottom:1px solid rgba(245,158,11,.15)">
+        <div class="row-between entry-row" data-drop-row data-name="${esc((k.nama || '') + ' ' + (k.supplierNama || ''))}" style="padding:10px 0;border-bottom:1px solid rgba(245,158,11,.15)">
           <div style="min-width:0;flex:1;padding-right:8px">
             <p class="text-sm font-semibold">${esc(k.nama)}</p>
             <p class="text-xs text-gray">${esc(k.supplierNama)} · ${fmtRp(k.hargaJual)}</p>
@@ -622,7 +624,9 @@ function renderDropForm(d) {
             <button type="button" class="quick-btn plus" data-drop-inc="${esc(k.id)}" data-step="5" style="font-size:11px">+5</button>
           </div>
         </div>`).join('')}
-      ${editing ? `<div class="row mt-3" style="gap:8px"><button class="btn btn-primary" style="flex:1" data-act="save-drop-edit">Simpan Perubahan</button><button class="btn btn-ghost" data-act="cancel-drop-edit">Batal</button></div>` : '<button class="btn btn-primary btn-block mt-3" data-act="save-drop">Simpan Stok Diterima</button>'}
+      <div class="entry-save-bar">
+        ${editing ? `<div class="row" style="gap:8px"><button class="btn btn-primary" style="flex:1" data-act="save-drop-edit">Simpan Perubahan</button><button class="btn btn-ghost" data-act="cancel-drop-edit">Batal</button></div>` : '<button class="btn btn-primary btn-block" data-act="save-drop">Simpan Stok Diterima</button>'}
+      </div>
     </div>`;
 }
 
@@ -687,8 +691,9 @@ function renderRekapForm(d) {
       <div class="row-between mb-3"><div class="card-title" style="margin:0">${ico('bar')} Rekap Akhir Hari</div><button class="btn btn-ghost btn-sm" data-act="edit-drop-open" ${d.locked ? 'disabled title="Input stok terkunci"' : ''}>Edit Stok Drop</button></div>
       ${d.locked ? `<div class="alert alert-danger">${ico('lock','ico-sm')}<span>Input terkunci setelah jam ${d.cutoffHour}:00</span></div>` : ''}
       <div class="field mb-2"><input type="search" class="input" data-rekap-search placeholder="Cari kue atau supplier..." autocomplete="off" aria-label="Cari kue pada rekap"></div>
+      <div class="entry-progress text-xs text-gray">${rekapItems.length} produk · Isi jumlah sisa masing-masing</div>
       ${rekapItems.map(it => `
-        <div class="card card-flat" data-rekap-row data-search="${esc([it.nama,it.supplierNama,it.katalogId].filter(Boolean).join(' ').toLocaleLowerCase('id-ID'))}" style="padding:12px;margin-bottom:8px">
+        <div class="card card-flat entry-row" data-rekap-row data-search="${esc([it.nama,it.supplierNama,it.katalogId].filter(Boolean).join(' ').toLocaleLowerCase('id-ID'))}" style="padding:9px;margin-bottom:6px">
           <div class="row-between mb-3">
             <div style="min-width:0;flex:1;padding-right:8px">
               <p class="text-sm font-semibold">${esc(it.nama)} ${it.tipeTransaksi === 'TitipJual' ? '<span class="badge badge-warn" style="font-size:9px">TITIP</span>' : ''}</p>
@@ -722,7 +727,9 @@ function renderRekapForm(d) {
         </div>
       </div>
       <div class="alert alert-info" data-summary>${summaryHTML()}</div>
-      <button class="btn btn-primary btn-block btn-lg ${d.locked ? 'hide' : ''}" data-act="submit-rekap">Kirim Laporan</button>
+      <div class="entry-save-bar">
+        <button class="btn btn-primary btn-block btn-lg ${d.locked ? 'hide' : ''}" data-act="submit-rekap">Kirim Laporan</button>
+      </div>
     </div>`;
 }
 
@@ -1603,9 +1610,9 @@ function handleClick(e) {
   }
 
   const dropInc = e.target.closest('[data-drop-inc]');
-  if (dropInc) { e.preventDefault(); const inp = $('input[data-drop-item="' + dropInc.dataset.dropInc + '"]'); if (inp) inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + (Number(dropInc.dataset.step) || 1)); return; }
+  if (dropInc) { e.preventDefault(); const inp = $('input[data-drop-item="' + dropInc.dataset.dropInc + '"]'); if (inp) { inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) + (Number(dropInc.dataset.step) || 1)); updateDropEntryCount(); } return; }
   const dropDec = e.target.closest('[data-drop-dec]');
-  if (dropDec) { e.preventDefault(); const inp = $('input[data-drop-item="' + dropDec.dataset.dropDec + '"]'); if (inp) inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) - (Number(dropDec.dataset.step) || 1)); return; }
+  if (dropDec) { e.preventDefault(); const inp = $('input[data-drop-item="' + dropDec.dataset.dropDec + '"]'); if (inp) { inp.value = Math.max(0, (parseInt(inp.value, 10) || 0) - (Number(dropDec.dataset.step) || 1)); updateDropEntryCount(); } return; }
 
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
@@ -1821,6 +1828,14 @@ function setSearchRowVisible_(row, visible) {
   else row.style.setProperty('display', 'none', 'important');
 }
 
+function updateDropEntryCount() {
+  const counter = $('[data-drop-count]');
+  if (!counter) return;
+  const inputs = $('[data-drop-item]');
+  const filled = inputs.filter(input => (parseInt(input.value, 10) || 0) > 0).length;
+  counter.textContent = filled + ' dari ' + inputs.length + ' produk diisi';
+}
+
 function handleInput(e) {
   const t = e.target;
   if (t.dataset.katalogSearch !== undefined) {
@@ -1900,6 +1915,12 @@ function handleInput(e) {
         payInput.dataset.previousTotal = String(total);
       }
     }
+    return;
+  }
+  if (t.dataset.dropItem !== undefined) {
+    const qty = Math.max(0, parseInt(t.value, 10) || 0);
+    if (String(qty) !== t.value) t.value = qty;
+    updateDropEntryCount();
     return;
   }
   if (t.dataset.rekapItem) {
