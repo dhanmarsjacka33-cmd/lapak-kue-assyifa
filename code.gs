@@ -3267,8 +3267,18 @@ function apiGetSetoranDetail(token, setoranId) {
   const pengeluaran = getSheetData('PengeluaranLapak').filter(p => String(p.setoranId) === String(setoranId)).map(p => ({ keterangan: p.keterangan, kategori: p.kategori, nominal: Number(p.nominal) || 0 }));
   const pembelianSusulan = getSheetData('Konsinyasi').filter(k => String(k.setoranId) === String(setoranId) && String(k.catatan || '').indexOf('PEMBELIAN_SUSULAN|') === 0).map(k => ({ id:k.id, katalogId:k.katalogId, supplierId:k.supplierId, qty:Number(k.qtyLaku)||0, hargaSatuan:Number(k.hargaTitip)||0, total:Number(k.utang)||0, status:k.status, tanggal:formatDate(k.tanggal), catatan:String(k.catatan||'').split('|').slice(2).join('|') }));
   const katMap = {}; getSheetData('Katalog').forEach(k => katMap[k.id] = k);
+  const supplierNameById = Object.create(null);
+  getSheetData('Suppliers').forEach(s => {
+    const id = String(s.id);
+    // Pertahankan perilaku find() sebelumnya: gunakan nama dari baris pertama bila ID ganda.
+    if (!Object.prototype.hasOwnProperty.call(supplierNameById, id)) supplierNameById[id] = s.nama;
+  });
   detail.forEach(d => d.nama = (katMap[d.katalogId] || {}).nama || d.katalogId);
-  pembelianSusulan.forEach(d => { const k=katMap[d.katalogId]||{}; d.nama=k.nama||d.katalogId; d.supplierNama=(getSheetData('Suppliers').find(s=>String(s.id)===String(d.supplierId))||{}).nama||d.supplierId; });
+  pembelianSusulan.forEach(d => {
+    const k = katMap[d.katalogId] || {};
+    d.nama = k.nama || d.katalogId;
+    d.supplierNama = supplierNameById[String(d.supplierId)] || d.supplierId;
+  });
   return { jenisLaporan:isSupplierSetoran_(header) ? 'supplier' : 'harian', supplierNama:header.supplierNama || '', lapakId:header.lapakId || '', items: detail, pengeluaran, pembelianSusulan };
 }
 function apiAddSetoranPembelianSusulan(token, payload) {
