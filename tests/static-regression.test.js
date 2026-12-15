@@ -681,6 +681,18 @@ has(getKasbonCode, /getKasbonOutstandingMap_\(kasbonData\)/,
 has(getKasbonCode, /summary = users\.filter\(u=>u\.role==='karyawan'\)/,
   'Admin Kasbon summary must reuse the already loaded Users snapshot');
 
+
+// Supplier balance calculation must reuse one Konsinyasi snapshot for pending and legacy payments.
+const saldoSupplierStart = backend.indexOf('function apiGetSaldoSupplier(');
+const saldoSupplierEnd = backend.indexOf('\nfunction ', saldoSupplierStart + 10);
+const saldoSupplierCode = backend.slice(saldoSupplierStart, saldoSupplierEnd);
+assert.equal((saldoSupplierCode.match(/getSheetData\('Konsinyasi'\)/g) || []).length, 1,
+  'Supplier balance loader must read Konsinyasi once and reuse it for both passes');
+has(saldoSupplierCode, /const konsinyasiData = getSheetData\('Konsinyasi'\)/,
+  'Supplier balance loader must create a single Konsinyasi snapshot');
+assert.equal((saldoSupplierCode.match(/konsinyasiData\.forEach\(k =>/g) || []).length, 2,
+  'Supplier balance loader must preserve both pending and legacy payment passes over the same snapshot');
+
 console.log('PASS: all Lapak Kue static regression checks');
 
 
