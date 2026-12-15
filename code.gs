@@ -5070,9 +5070,25 @@ function apiSavePesananPelanggan(token, payload) {
     if (!found) pesananSheet.appendRow(row);
     const itemData = itemSheet.getDataRange().getValues();
     const iPesanan = itemData[0].indexOf('pesananId');
+    // Hapus detail lama per rentang baris berurutan, bukan deleteRow berulang.
+    // Pemindaian dari bawah menjaga nomor baris tetap valid saat rentang dihapus.
+    let deleteStart = -1, deleteCount = 0;
     for (let i = itemData.length - 1; i >= 1; i--) {
-      if (String(itemData[i][iPesanan]) === String(pesananId)) itemSheet.deleteRow(i + 1);
+      if (String(itemData[i][iPesanan]) !== String(pesananId)) continue;
+      const rowNumber = i + 1;
+      if (deleteStart < 0) {
+        deleteStart = rowNumber;
+        deleteCount = 1;
+      } else if (rowNumber === deleteStart - 1) {
+        deleteStart = rowNumber;
+        deleteCount++;
+      } else {
+        itemSheet.deleteRows(deleteStart, deleteCount);
+        deleteStart = rowNumber;
+        deleteCount = 1;
+      }
     }
+    if (deleteStart >= 0) itemSheet.deleteRows(deleteStart, deleteCount);
     const newItems = detailRows.map(d => ['PPI' + Utilities.getUuid().slice(0, 8).toUpperCase(), pesananId, d.katalogId, d.namaItem, d.qty, d.hargaJual, d.subtotal, d.dariBoxId, d.dariBoxNama]);
     if (newItems.length) itemSheet.getRange(itemSheet.getLastRow() + 1, 1, newItems.length, newItems[0].length).setValues(newItems);
     _clearSheetCache();
