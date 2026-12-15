@@ -1862,9 +1862,10 @@ function apiSaveDistribusi(token, lapakId, tanggal, items) {
     const data = sheet.getDataRange().getValues();
     const h = data[0];
     const iLapak = h.indexOf('lapakId'), iKat = h.indexOf('katalogId'), iTgl = h.indexOf('tanggal'), iQty = h.indexOf('qtyDrop');
+    const ledgerChanges = [];
     for (let i = data.length - 1; i >= 1; i--) {
       if (formatDate(data[i][iTgl]) === tgl && String(data[i][iLapak]) === String(lapakId)) {
-        catatKartuStok(data[i][iKat], lapakId, 'Drop-Reversal', 0, Number(data[i][iQty]) || 0, '', 'Revisi');
+        ledgerChanges.push({ katalogId:data[i][iKat], lapakId, tipe:'Drop-Reversal', masuk:0, keluar:Number(data[i][iQty]) || 0, refId:'', keterangan:'Revisi' });
         sheet.deleteRow(i + 1);
       }
     }
@@ -1873,10 +1874,11 @@ function apiSaveDistribusi(token, lapakId, tanggal, items) {
       const qty = toPosNum(it.qtyDrop);
       if (qty > 0) {
         rows.push(['D' + Utilities.getUuid().slice(0, 8).toUpperCase(), tgl, lapakId, it.katalogId, qty, sess.username, new Date()]);
-        catatKartuStok(it.katalogId, lapakId, 'Drop', qty, 0, '', 'Drop ke ' + lapakId);
+        ledgerChanges.push({ katalogId:it.katalogId, lapakId, tipe:'Drop', masuk:qty, keluar:0, refId:'', keterangan:'Drop ke ' + lapakId });
       }
     });
     if (rows.length) sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    appendStockChangesBatch_(ledgerChanges);
     _clearSheetCache();
     return { success: true, message: 'Drop tersimpan (' + rows.length + ' item).' };
   } finally { lock.releaseLock(); }
