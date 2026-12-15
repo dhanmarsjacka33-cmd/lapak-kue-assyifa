@@ -3786,7 +3786,8 @@ function apiAddKasbon(token, payload) {
     // A request key makes a repeated submit safe if the browser retries after a network timeout.
     const requestKey=String(payload.requestKey||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,32);
     const id=requestKey?'KB'+requestKey:'KB'+Utilities.getUuid().slice(0,8).toUpperCase();
-    const existing=getSheetData('Kasbon').find(k=>String(k.id)===id);
+    const kasbonData = getSheetData('Kasbon');
+    const existing=kasbonData.find(k=>String(k.id)===id);
     if(existing) {
       if(String(existing.userId)!==userId||Number(existing.nominal)!==nominal||String(existing.tipe||'Kasbon')!==tipe)
         return {success:false,message:'Kunci transaksi sudah digunakan untuk data kasbon yang berbeda.'};
@@ -3798,7 +3799,7 @@ function apiAddKasbon(token, payload) {
     const kasbonRow={id,tanggal:now,userId,nominal,keterangan,tipe,status,approvedBy:sess.username,approvedAt:now,gajiId:''};
     if(tipe==='Bayar') {
       if(sess.role!=='admin') return {success:false,message:'Hanya admin yang dapat menerima pembayaran kasbon.'};
-      const balance=getKasbonOutstandingMap_(getSheetData('Kasbon'))[userId];
+      const balance=getKasbonOutstandingMap_(kasbonData)[userId];
       const outstanding=balance?balance.outstanding:0;
       if(outstanding<=0) return {success:false,message:'Karyawan ini tidak memiliki kasbon yang belum dibayar.'};
       if(nominal>outstanding) return {success:false,message:'Pembayaran melebihi sisa kasbon '+fmtRpLocal(outstanding)+'.'};
