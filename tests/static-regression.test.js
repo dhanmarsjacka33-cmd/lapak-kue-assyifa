@@ -730,3 +730,18 @@ assert.equal((riwayatSnapshotCode.match(/konsinyasiData\.forEach\(k =>/g) || [])
   'Supplier payment history must preserve legacy grouping and invoice-map passes over the same snapshot');
 }
 
+
+
+// Kasbon submission must reuse one sheet snapshot for duplicate-request detection
+// and outstanding-balance validation.
+{
+  const kasbonSaveStart = backend.indexOf('function apiAddKasbon(');
+  const kasbonSaveEnd = backend.indexOf('\nfunction ', kasbonSaveStart + 10);
+  const kasbonSaveCode = backend.slice(kasbonSaveStart, kasbonSaveEnd);
+  assert.equal((kasbonSaveCode.match(/getSheetData\('Kasbon'\)/g) || []).length, 1,
+    'Kasbon save must read Kasbon once and reuse the snapshot');
+  has(kasbonSaveCode, /const kasbonData = getSheetData\('Kasbon'\)/,
+    'Kasbon save must create a single Kasbon snapshot');
+  has(kasbonSaveCode, /getKasbonOutstandingMap_\(kasbonData\)/,
+    'Kasbon outstanding balance must be calculated from the same snapshot');
+}
