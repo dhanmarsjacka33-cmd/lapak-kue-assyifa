@@ -46,6 +46,7 @@ const S = {
 // ============================================
 const MEM = {
   data: {},
+  inflight: {},
   // v2: pisahkan cache baru dari cache persisten lama yang berumur hingga 24 jam.
   PREFIX: 'mem_v2_',
   set(k, v, ttlMs = 60000, persist = false) {
@@ -68,10 +69,12 @@ const MEM = {
   clear(p) {
     if (!p) {
       this.data = {};
+      this.inflight = {};
       Object.keys(localStorage).filter(k => k.startsWith(this.PREFIX)).forEach(k => localStorage.removeItem(k));
       return;
     }
     Object.keys(this.data).filter(k => k.startsWith(p)).forEach(k => delete this.data[k]);
+    Object.keys(this.inflight).filter(k => k.startsWith(p)).forEach(k => delete this.inflight[k]);
     Object.keys(localStorage).filter(k => k.startsWith(this.PREFIX + p)).forEach(k => localStorage.removeItem(k));
   }
 };
@@ -157,10 +160,23 @@ async function api(action, payload = {}, opts = {}) {
 }
 
 async function apiCached(action, payload, key, ttlMs, opts = {}) {
-  if (key) { const c = MEM.get(key); if (c) return c; }
-  const data = await api(action, payload, opts);
-  if (key) MEM.set(key, data, ttlMs || 60000, opts.persist);
-  return data;
+  if (key) {
+    const c = MEM.get(key);
+    if (c) return c;
+    if (MEM.inflight[key]) return MEM.inflight[key];
+  }
+  const request = api(action, payload, opts);
+  if (!key) return request;
+  const shared = request.then(data => {
+    // Cache only if this request is still the active request for the key.
+    // MEM.clear(key) prevents an older in-flight response repopulating invalidated data.
+    if (MEM.inflight[key] === shared) MEM.set(key, data, ttlMs || 60000, opts.persist);
+    return data;
+  }).finally(() => {
+    if (MEM.inflight[key] === shared) delete MEM.inflight[key];
+  });
+  MEM.inflight[key] = shared;
+  return shared;
 }
 
 function getAbort(tab) {

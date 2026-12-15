@@ -20,6 +20,10 @@ for (const action of ['getHariEfektif', 'rekapPayroll', 'getPayrollHistory', 'ge
 has(frontend, /PREFIX: 'mem_v2_'/, 'New cache namespace must invalidate legacy long-lived browser cache');
 has(frontend, /const cacheTtl = 60 \* 1000;/, 'Operational tab cache must be short-lived');
 has(frontend, /persist: false/, 'Operational tab cache must not persist across browser sessions');
+has(frontend, /inflight: \{\}/, 'API cache must track concurrent requests by cache key');
+has(frontend, /if \(MEM\.inflight\[key\]\) return MEM\.inflight\[key\]/, 'Concurrent requests with the same cache key must share one network request');
+has(frontend, /if \(MEM\.inflight\[key\] === shared\) MEM\.set\(key, data/, 'Only the active in-flight request may populate the cache');
+has(frontend, /Object\.keys\(this\.inflight\)\.filter\(k => k\.startsWith\(p\)\)/, 'Invalidating a cache key must detach matching in-flight requests');
 
 function has(text, pattern, message) {
   assert.match(text, pattern, message);
