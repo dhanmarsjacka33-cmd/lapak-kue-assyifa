@@ -601,6 +601,7 @@ function renderDropForm(d) {
   const currentQty = {};
   (d.distribusi || []).forEach(it => { currentQty[String(it.katalogId)] = Number(it.qtyDrop) || 0; });
   const editing = !!d.editingDrop;
+  const filledCount = katalog.filter(k => (editing ? (currentQty[String(k.id)] || 0) : 0) > 0).length;
   if (!katalog.length) return `<div class="card empty">${ico('box','ico')}<p>Katalog kosong.</p></div>`;
   return `
     <div class="card" style="border:1.5px solid var(--amber);background:var(--amber-50)">
@@ -609,7 +610,7 @@ function renderDropForm(d) {
       <div class="field mb-2">
         <input type="search" class="input" data-drop-search placeholder="Cari nama kue atau supplier..." autocomplete="off">
       </div>
-      <div class="entry-progress text-xs text-gray" data-drop-count>0 produk diisi</div>
+      <div class="entry-progress text-xs text-gray" data-drop-count>${filledCount} dari ${katalog.length} produk diisi</div>
       ${katalog.map(k => `
         <div class="row-between entry-row" data-drop-row data-name="${esc((k.nama || '') + ' ' + (k.supplierNama || ''))}" style="padding:10px 0;border-bottom:1px solid rgba(245,158,11,.15)">
           <div style="min-width:0;flex:1;padding-right:8px">
