@@ -667,6 +667,20 @@ has(bulkPayrollCode, /writeColumnUpdatesInRuns_\(kasbonSheet, kStatus \+ 1, stat
 has(bulkPayrollCode, /writeColumnUpdatesInRuns_\(kasbonSheet, kGajiId \+ 1, gajiIdUpdates\)/,
   'Bulk payroll must batch Kasbon salary-link updates');
 
+
+// Kasbon list loading must reuse each sheet read for mapping, balances, and admin summary.
+const getKasbonStart = backend.indexOf('function apiGetKasbon(');
+const getKasbonEnd = backend.indexOf('\nfunction ', getKasbonStart + 10);
+const getKasbonCode = backend.slice(getKasbonStart, getKasbonEnd);
+assert.equal((getKasbonCode.match(/getSheetData\('Users'\)/g) || []).length, 1,
+  'Kasbon loader must read Users once and reuse it for mapping and admin summary');
+assert.equal((getKasbonCode.match(/getSheetData\('Kasbon'\)/g) || []).length, 1,
+  'Kasbon loader must read Kasbon once and reuse it for list and outstanding balances');
+has(getKasbonCode, /getKasbonOutstandingMap_\(kasbonData\)/,
+  'Kasbon outstanding balances must be derived from the same Kasbon snapshot as the list');
+has(getKasbonCode, /summary = users\.filter\(u=>u\.role==='karyawan'\)/,
+  'Admin Kasbon summary must reuse the already loaded Users snapshot');
+
 console.log('PASS: all Lapak Kue static regression checks');
 
 
