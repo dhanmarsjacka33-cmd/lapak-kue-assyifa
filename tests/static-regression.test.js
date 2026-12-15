@@ -566,7 +566,7 @@ has(frontend, /\(d\.locked \|\| d\.sudahSubmit\) \? ' disabled' : ''/, 'Supplier
 has(frontend, /function getSupplierReportTargets\(d\)/, 'Supplier report buttons must share one consistent list of suppliers with daily drops');
 has(frontend, /data-act="prepare-all-rekap-supplier"/, 'Daily recap must offer a bulk send button when multiple supplier reports are eligible');
 has(frontend, /function prepareAndSubmitSupplierReport_\(d, supplierId\)[\s\S]*?api\('saveRekapDraft'[\s\S]*?api\('submitSupplierRekap'/, 'Single and bulk send must use the same validated draft-then-submit sequence');
-has(frontend, /async function prepareAllSupplierReports\(\)[\s\S]*?api\('saveRekapDraft'[\s\S]*?const combinedItems = targets\.reduce[\s\S]*?combinedReady[\s\S]*?api\('submitSupplierRekap'/, 'Bulk send must batch supplier draft preparation before individual submissions');
+has(frontend, /async function prepareAllSupplierReports\(\)[\s\S]*?const combinedItems = targets\.reduce[\s\S]*?api\('saveRekapDraft'[\s\S]*?combinedReady[\s\S]*?api\('submitSupplierRekap'/, 'Bulk send must batch supplier draft preparation before individual submissions');
 has(frontend, /if \(combinedReady\)[\s\S]*?draftReady\.add\(String\(target\.id\)\)[\s\S]*?for \(const target of targets\)[\s\S]*?draftReady\.has\(String\(target\.id\)\)/, 'Bulk draft fallback must preserve per-supplier processing when combined preparation fails');
 has(frontend, /for \(const target of targets\)[\s\S]*?api\('submitSupplierRekap'[\s\S]*?failed\.push\(\{nama:target\.nama/, 'Bulk supplier submissions must remain sequential and isolate each supplier failure');
 has(frontend, /failed\.push\(\{nama:target\.nama/, 'A failed supplier in bulk send must not stop later suppliers from being processed');
