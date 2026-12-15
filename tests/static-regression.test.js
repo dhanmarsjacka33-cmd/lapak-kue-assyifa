@@ -716,6 +716,7 @@ assert.ok(distributionFunction.includes("tipe:'Drop'") && distributionFunction.i
 assert.ok(distributionFunction.includes('appendStockChangesBatch_(ledgerChanges)'), 'Distribution stock ledger must be appended in one batch');
 
 
+{
 // Supplier payment history must reuse one Konsinyasi snapshot for legacy grouping
 // and validating allocations from the dedicated admin payment book.
 const riwayatSnapshotStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
@@ -727,3 +728,5 @@ has(riwayatSnapshotCode, /const konsinyasiData = getSheetData\('Konsinyasi'\)/,
   'Supplier payment history must create a single Konsinyasi snapshot');
 assert.equal((riwayatSnapshotCode.match(/konsinyasiData\.forEach\(k =>/g) || []).length, 2,
   'Supplier payment history must preserve legacy grouping and invoice-map passes over the same snapshot');
+}
+
