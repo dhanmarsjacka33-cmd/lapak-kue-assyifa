@@ -549,6 +549,13 @@ assert.match(setoranListCode, /if \(!schemaReady\)[\s\S]*?getScriptLock\(\)/,
   'Setoran schema lock must only be acquired when migration is needed');
 has(backend, /function apiSubmitRekap\(token, payload\)[\s\S]*?ensureSetoranSchemaNonDestructive_\(\)/,
   'Employee submit must retain the schema migration as a second safety gate');
+const setoranDetailCode = backend.slice(backend.indexOf('function apiGetSetoranDetail(token, setoranId)'), backend.indexOf('function apiAddSetoranPembelianSusulan(token, payload)'));
+assert.match(setoranDetailCode, /const supplierNameById = Object\.create\(null\)[\s\S]*?getSheetData\('Suppliers'\)\.forEach/,
+  'Setoran detail must index supplier names once before mapping follow-up purchases');
+assert.match(setoranDetailCode, /supplierNama = supplierNameById\[String\(d\.supplierId\)\] \|\| d\.supplierId/,
+  'Setoran detail must resolve supplier names through the prebuilt index');
+assert.match(setoranDetailCode, /if \(!Object\.prototype\.hasOwnProperty\.call\(supplierNameById, id\)\)/,
+  'Supplier name index must preserve first-match behavior for duplicate supplier IDs');
 const healthEndpointStart = backend.indexOf('function doGet()');
 const healthEndpointEnd = backend.indexOf('function doPost(', healthEndpointStart);
 const healthEndpoint = backend.slice(healthEndpointStart, healthEndpointEnd);
