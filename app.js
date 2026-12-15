@@ -2287,17 +2287,64 @@ async function prepareAllSupplierReports() {
 
   const ok = await confirmDlg(
     'Kirim Semua Laporan Supplier?',
-    'Sebanyak ' + targets.length + ' supplier akan dikirim berurutan. Setiap supplier masuk ke antrean Admin sebagai laporan terpisah. Supplier yang gagal tidak menghentikan pengiriman supplier lainnya. Pembayaran tidak harus lunas.',
+    'Sebanyak ' + targets.length + ' supplier akan dikirim. Draft tagihan disiapkan sekaligus, lalu setiap laporan masuk ke antrean Admin secara terpisah. Jika persiapan gabungan tidak memungkinkan, sistem mencoba menyiapkan draft per supplier. Kegagalan satu supplier tidak menghentikan supplier lainnya. Pembayaran tidak harus lunas.',
     'Kirim Semua'
   );
   if (!ok) return;
 
   S.submitting = true; showLoader();
-  const sent = [], failed = [];
+  const sent = [], failed = [], draftReady = new Set();
   try {
-    for (const target of targets) {
+    // Satu kali persiapan draft mengurangi pengulangan baca/tulis sheet untuk
+    // seluruh supplier. Jika validasi gabungan gagal, fallback per supplier
+    // menjaga agar supplier lain tetap dapat diproses secara independen.
+    const combinedItems = targets.reduce((all, target) =>
+      all.concat(buildSupplierReportItems_(d, target.id)), []);
+    if (!combinedItems.length) {
+      targets.forEach(target => failed.push({nama:target.nama, message:'Tidak ada produk titip jual untuk supplier ini.'}));
+    } else {
+      let combinedReady = false;
       try {
-        const result = await prepareAndSubmitSupplierReport_(d, target.id);
+        const draft = await api('saveRekapDraft', {
+          token:S.token, payload:{tanggal:d.tanggal,items:combinedItems}
+        });
+        combinedReady = !!(draft && draft.success);
+      } catch (e) {
+        // Coba jalur individual di bawah agar kegagalan sementara tidak
+        // menggagalkan seluruh pengiriman supplier.
+      }
+      if (combinedReady) {
+        targets.forEach(target => draftReady.add(String(target.id)));
+      } else {
+        for (const target of targets) {
+          try {
+            const items = buildSupplierReportItems_(d, target.id);
+            if (!items.length) {
+              failed.push({nama:target.nama, message:'Tidak ada produk titip jual untuk supplier ini.'});
+              continue;
+            }
+            const draft = await api('saveRekapDraft', {
+              token:S.token, payload:{tanggal:d.tanggal,items}
+            });
+            if (draft && draft.success) draftReady.add(String(target.id));
+            else failed.push({nama:target.nama, message:(draft && draft.message) || 'Draft tagihan supplier gagal disiapkan.'});
+          } catch (e) {
+            failed.push({nama:target.nama, message:e.message || String(e)});
+          }
+        }
+      }
+    }
+
+    // Submit tetap berurutan karena setiap laporan memakai transaksi dan lock
+    // spreadsheet tersendiri; kegagalan satu supplier tidak menghentikan lainnya.
+    for (const target of targets) {
+      if (!draftReady.has(String(target.id))) continue;
+      try {
+        const items = buildSupplierReportItems_(d, target.id);
+        const result = await api('submitSupplierRekap', {
+          token:S.token,
+          payload:{tanggal:d.tanggal,supplierId:String(target.id),items}
+        });
         if (result && result.success) sent.push(target.nama);
         else failed.push({nama:target.nama, message:(result && result.message) || 'Pengiriman gagal.'});
       } catch(e) {
