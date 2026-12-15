@@ -647,6 +647,10 @@ has(bulkPayrollCode, /writeColumnUpdatesInRuns_\(kasbonSheet, kGajiId \+ 1, gaji
 console.log('PASS: all Lapak Kue static regression checks');
 
 
-has(backend, /function apiSaveDistribusi\\([\\s\\S]*?ledgerChanges\\.push\\(\\{ katalogId:data\\[i\\]\\[iKat\\], lapakId, tipe:'Drop-Reversal'/, 'Distribution revisions must preserve reversal ledger entries');
-has(backend, /function apiSaveDistribusi\\([\\s\\S]*?ledgerChanges\\.push\\(\\{ katalogId:it\\.katalogId, lapakId, tipe:'Drop'/, 'New distribution rows must preserve drop ledger entries');
-has(backend, /function apiSaveDistribusi\\([\\s\\S]*?appendStockChangesBatch_\\(ledgerChanges\\)/, 'Distribution stock ledger must be appended in one batch');
+const distributionStart = backend.indexOf('function apiSaveDistribusi(');
+const distributionEnd = backend.indexOf('\n}', distributionStart);
+assert.ok(distributionStart >= 0 && distributionEnd > distributionStart, 'Distribution save API must exist');
+const distributionFunction = backend.slice(distributionStart, distributionEnd);
+assert.ok(distributionFunction.includes("tipe:'Drop-Reversal'") && distributionFunction.includes('ledgerChanges.push'), 'Distribution revisions must preserve reversal ledger entries');
+assert.ok(distributionFunction.includes("tipe:'Drop'") && distributionFunction.includes('ledgerChanges.push'), 'New distribution rows must preserve drop ledger entries');
+assert.ok(distributionFunction.includes('appendStockChangesBatch_(ledgerChanges)'), 'Distribution stock ledger must be appended in one batch');
