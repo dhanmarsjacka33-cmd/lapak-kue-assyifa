@@ -624,4 +624,24 @@ assert.doesNotMatch(saveCustomerOrderCode, /itemSheet\.deleteRow\(/,
 has(saveCustomerOrderCode, /itemSheet\.getRange\(itemSheet\.getLastRow\(\) \+ 1, 1, newItems\.length, newItems\[0\]\.length\)\.setValues\(newItems\)/,
   'Customer order details must continue to be appended in one batch write');
 
+
+
+// Bulk payroll save must read the cash ledger once, calculate sequential balances
+// in memory, and batch append salary/cash rows and Kasbon status updates.
+const bulkPayrollStart = backend.indexOf('function apiBayarGajiBulk(');
+const bulkPayrollEnd = backend.indexOf('\nfunction ', bulkPayrollStart + 10);
+const bulkPayrollCode = backend.slice(bulkPayrollStart, bulkPayrollEnd);
+has(bulkPayrollCode, /const kasData = kasSheet\.getDataRange\(\)\.getValues\(\)[\s\S]*?let saldoBerjalan[\s\S]*?saldoBerjalan -= gajiBersih/,
+  'Bulk payroll must read cash balance once and preserve sequential running balances');
+assert.equal((bulkPayrollCode.match(/kasSheet\.getDataRange\(\)\.getValues\(\)/g) || []).length, 1,
+  'Bulk payroll must not reread the Kas sheet for every employee');
+has(bulkPayrollCode, /kasRows\.push\([\s\S]*?appendObjectsByHeaders\(kasSheet, kasRows\)/,
+  'Bulk payroll cash entries must be appended in one batch');
+has(bulkPayrollCode, /gajiRows\.push\([\s\S]*?gajiSheet\.getRange\([\s\S]*?\.setValues\(gajiRows\)/,
+  'Bulk payroll records must be appended in one batch');
+has(bulkPayrollCode, /writeColumnUpdatesInRuns_\(kasbonSheet, kStatus \+ 1, statusUpdates\)/,
+  'Bulk payroll must batch Kasbon status updates');
+has(bulkPayrollCode, /writeColumnUpdatesInRuns_\(kasbonSheet, kGajiId \+ 1, gajiIdUpdates\)/,
+  'Bulk payroll must batch Kasbon salary-link updates');
+
 console.log('PASS: all Lapak Kue static regression checks');
