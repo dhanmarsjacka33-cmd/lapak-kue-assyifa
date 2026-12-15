@@ -515,10 +515,10 @@ if (/getSheetByName\('Kas'\)|appendObjectsByHeaders\(kasSheet|kategori:'Konsinya
 has(backend, /name: 'PembayaranSupplierAdmin'/, 'Dedicated admin supplier payment ledger must be included in the database schema');
 has(adminSupplierPayCode, /Log pembayaran supplier gagal, transaksi tetap tersimpan/, 'Audit log failure must not mask a completed supplier payment');
 has(backend, /function getOrCreatePembayaranSupplierAdminSheet_\(\)/, 'Admin supplier payment ledger must be created non-destructively when needed');
-const supplierPaymentHistoryStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
-const supplierPaymentHistoryEnd = backend.indexOf('function apiGetKonsinyasiDetailSupplier(', supplierPaymentHistoryStart);
-const supplierPaymentHistoryCode = backend.slice(supplierPaymentHistoryStart, supplierPaymentHistoryEnd);
-has(supplierPaymentHistoryCode, /Legacy admin history is shown only for records linked to a real Kas row\.[\s\S]*?if \(!kasId\) return;/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
+const riwayatSnapshotStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
+const riwayatSnapshotEnd = backend.indexOf('function apiGetKonsinyasiDetailSupplier(', riwayatSnapshotStart);
+const riwayatSnapshotCode = backend.slice(riwayatSnapshotStart, riwayatSnapshotEnd);
+has(riwayatSnapshotCode, /Legacy admin history is shown only for records linked to a real Kas row\.[\s\S]*?if \(!kasId\) return;/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
 has(backend, /Legacy admin history is shown only for records linked to a real Kas row\.[\s\S]*?if \(!kasId\) return;/, 'Supplier payment history must not duplicate non-Kas payments in the legacy history group');
 
 // Supplier billing and payment history are presented together without removing the legacy route.
@@ -718,12 +718,12 @@ assert.ok(distributionFunction.includes('appendStockChangesBatch_(ledgerChanges)
 
 // Supplier payment history must reuse one Konsinyasi snapshot for legacy grouping
 // and validating allocations from the dedicated admin payment book.
-const supplierPaymentHistoryStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
-const supplierPaymentHistoryEnd = backend.indexOf('\nfunction ', supplierPaymentHistoryStart + 10);
-const supplierPaymentHistoryCode = backend.slice(supplierPaymentHistoryStart, supplierPaymentHistoryEnd);
-assert.equal((supplierPaymentHistoryCode.match(/getSheetData\('Konsinyasi'\)/g) || []).length, 1,
+const riwayatSnapshotStart = backend.indexOf('function apiGetRiwayatBayarSupplier(');
+const riwayatSnapshotEnd = backend.indexOf('\nfunction ', riwayatSnapshotStart + 10);
+const riwayatSnapshotCode = backend.slice(riwayatSnapshotStart, riwayatSnapshotEnd);
+assert.equal((riwayatSnapshotCode.match(/getSheetData\('Konsinyasi'\)/g) || []).length, 1,
   'Supplier payment history must read Konsinyasi once and reuse the snapshot');
-has(supplierPaymentHistoryCode, /const konsinyasiData = getSheetData\('Konsinyasi'\)/,
+has(riwayatSnapshotCode, /const konsinyasiData = getSheetData\('Konsinyasi'\)/,
   'Supplier payment history must create a single Konsinyasi snapshot');
-assert.equal((supplierPaymentHistoryCode.match(/konsinyasiData\.forEach\(k =>/g) || []).length, 2,
+assert.equal((riwayatSnapshotCode.match(/konsinyasiData\.forEach\(k =>/g) || []).length, 2,
   'Supplier payment history must preserve legacy grouping and invoice-map passes over the same snapshot');
