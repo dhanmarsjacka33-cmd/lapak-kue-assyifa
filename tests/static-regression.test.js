@@ -423,6 +423,11 @@ const cancelEnd = backend.indexOf('\nfunction ', cancelStart + 20);
 const cancelApi = backend.slice(cancelStart, cancelEnd < 0 ? undefined : cancelEnd);
 
 has(paymentApi, /String\(data\[i\]\[iStatus\]\)!=='Pending'/, 'Employee payment must only allocate against pending invoices');
+has(paymentApi, /const paymentRows = getSheetData\('BayarTitipanKaryawan'\)[\s\S]*?const activePayments = paymentRows\.filter[\s\S]*?const paidRows=paymentRows\.filter/, 'Supplier payment must read payment history once and reuse it for allocation checks');
+has(paymentApi, /const invoiceRowById = \{\}[\s\S]*?invoiceRowById\[id\]/, 'Legacy payment allocations must resolve invoice IDs through a prebuilt index');
+has(paymentApi, /const pendingRowById = \{\}[\s\S]*?pendingRowById\[id\]/, 'Supplier payment adjustments must reuse indexed pending invoice rows');
+has(paymentApi, /const detailRowByKey = \{\}[\s\S]*?detailRowByKey\[String\(row\.setoranId\)/, 'Supplier payment adjustments must resolve settlement details through a prebuilt index');
+assert.equal((paymentApi.match(/getSheetData\('BayarTitipanKaryawan'\)/g) || []).length, 1, 'Supplier payment must not reread payment history during one save');
 has(paymentApi, /setoranId:String\(data\[i\]\[iSetoran\]\|\|''\)/, 'Payment allocation must preserve whether the invoice belongs to an already submitted report');
 has(paymentApi, /if\(item\.remaining<=0\)[\s\S]*?journalSetValue\(journal,ks,item\.row,iStatus\+1,'Bayar'\)[\s\S]*?else \{[\s\S]*?journalSetValue\(journal,ks,item\.row,iStatus\+1,'Pending'\)/, 'Partial payments must keep invoices pending; only fully paid invoices become paid');
 has(paymentApi, /const tail=sudahSubmit\?' Akan masuk ke rekap setoran berikutnya\.'/, 'Payments after a submitted report must be carried to the next settlement report');
