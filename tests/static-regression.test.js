@@ -604,4 +604,17 @@ has(frontend, /supplierReport \? 'Detail Laporan Supplier' : 'Detail Setoran'/, 
 has(frontend, /supplierReportIds\.has\(String\(x\.setoranId\)\)/, 'Daily recap preview must include supplier payments already linked to supplier reports');
 has(frontend, /const sentSupplierIds = new Set\(\(d\.supplierReports \|\| \[\]\)\.map/, 'Daily recap must exclude supplier items already submitted separately, including rejected reports');
 
+
+// Customer order save: replace old detail rows using contiguous batch deletions,
+// then append the new detail rows in one setValues call.
+const saveCustomerOrderStart = backend.indexOf('function apiSavePesananPelanggan(');
+const saveCustomerOrderEnd = backend.indexOf('\nfunction ', saveCustomerOrderStart + 10);
+const saveCustomerOrderCode = backend.slice(saveCustomerOrderStart, saveCustomerOrderEnd);
+has(saveCustomerOrderCode, /let deleteStart = -1, deleteCount = 0[\s\S]*?itemSheet\.deleteRows\(deleteStart, deleteCount\)[\s\S]*?if \(deleteStart >= 0\) itemSheet\.deleteRows\(deleteStart, deleteCount\)/,
+  'Editing a customer order must delete existing detail rows in contiguous batches');
+assert.doesNotMatch(saveCustomerOrderCode, /itemSheet\.deleteRow\(/,
+  'Customer order save must not issue one spreadsheet row deletion per detail item');
+has(saveCustomerOrderCode, /itemSheet\.getRange\(itemSheet\.getLastRow\(\) \+ 1, 1, newItems\.length, newItems\[0\]\.length\)\.setValues\(newItems\)/,
+  'Customer order details must continue to be appended in one batch write');
+
 console.log('PASS: all Lapak Kue static regression checks');
