@@ -1141,7 +1141,7 @@ function buildLaporanForRange(dari, sampai, lapakId) {
   const supMap = {}; getSheetData('Suppliers').forEach(s => supMap[s.id] = s.nama);
   const lapakMap = {}; getSheetData('Lapak').forEach(l => lapakMap[l.id] = l.nama);
   const perItem = {}, perSupplier = {}, perLapak = {}, perHari = {};
-  getSheetData('SetoranDetail').forEach(d => {
+  setoranDetailData.forEach(d => {
     const s = setoranIds[d.setoranId]; if (!s) return;
     const k = katMap[d.katalogId]; if (!k) return;
     const qtyLaku = Number(d.qtyLaku) || 0;
@@ -5291,8 +5291,9 @@ function apiGetAnalytics(token, filter) {
   const setoranIds = {}; setoran.forEach(s => setoranIds[s.id] = s);
   const pendingIds = {}; setoranPending.forEach(s => pendingIds[s.id] = s);
   const katMap = {}; getSheetData('Katalog').forEach(k => katMap[k.id] = k);
+  const setoranDetailData = getSheetData('SetoranDetail');
   let pendingOmzet = 0;
-  getSheetData('SetoranDetail').forEach(d => {
+  setoranDetailData.forEach(d => {
     if (pendingIds[d.setoranId]) pendingOmzet += Number(d.subtotal) || 0;
   });
   const lapakMap = {}; getSheetData('Lapak').forEach(l => lapakMap[l.id] = l.nama);
