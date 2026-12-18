@@ -47,6 +47,7 @@ const S = {
 const MEM = {
   data: {},
   inflight: {},
+  inflightSignal: {},
   // v2: pisahkan cache baru dari cache persisten lama yang berumur hingga 24 jam.
   PREFIX: 'mem_v2_',
   set(k, v, ttlMs = 60000, persist = false) {
@@ -70,11 +71,12 @@ const MEM = {
     if (!p) {
       this.data = {};
       this.inflight = {};
+      this.inflightSignal = {};
       Object.keys(localStorage).filter(k => k.startsWith(this.PREFIX)).forEach(k => localStorage.removeItem(k));
       return;
     }
     Object.keys(this.data).filter(k => k.startsWith(p)).forEach(k => delete this.data[k]);
-    Object.keys(this.inflight).filter(k => k.startsWith(p)).forEach(k => delete this.inflight[k]);
+    Object.keys(this.inflight).filter(k => k.startsWith(p)).forEach(k => { delete this.inflight[k]; delete this.inflightSignal[k]; });
     Object.keys(localStorage).filter(k => k.startsWith(this.PREFIX + p)).forEach(k => localStorage.removeItem(k));
   }
 };
@@ -163,19 +165,28 @@ async function apiCached(action, payload, key, ttlMs, opts = {}) {
   if (key) {
     const c = MEM.get(key);
     if (c) return c;
-    if (MEM.inflight[key]) return MEM.inflight[key];
+    const pending = MEM.inflight[key];
+    const pendingSignal = MEM.inflightSignal[key] || null;
+    const requestSignal = opts.signal || null;
+    // Do not share a request controlled by another tab's AbortSignal: one tab
+    // must not cancel a different tab's request by aborting its own controller.
+    if (pending && pendingSignal === requestSignal && !(requestSignal && requestSignal.aborted)) return pending;
   }
   const request = api(action, payload, opts);
   if (!key) return request;
   const shared = request.then(data => {
     // Cache only if this request is still the active request for the key.
-    // MEM.clear(key) prevents an older in-flight response repopulating invalidated data.
+    // MEM.clear(key) and replacement requests detach older in-flight responses.
     if (MEM.inflight[key] === shared) MEM.set(key, data, ttlMs || 60000, opts.persist);
     return data;
   }).finally(() => {
-    if (MEM.inflight[key] === shared) delete MEM.inflight[key];
+    if (MEM.inflight[key] === shared) {
+      delete MEM.inflight[key];
+      delete MEM.inflightSignal[key];
+    }
   });
   MEM.inflight[key] = shared;
+  MEM.inflightSignal[key] = opts.signal || null;
   return shared;
 }
 
