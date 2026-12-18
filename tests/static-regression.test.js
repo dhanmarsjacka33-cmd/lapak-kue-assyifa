@@ -25,8 +25,8 @@ assert.match(autoLoginCode, /Promise\.allSettled\(\s*\[\s*api\('bootstrap'[\s\S]
 assert.match(autoLoginCode, /if \(meResult\.status === 'rejected'\)[\s\S]*?S\.user = meResult\.value[\s\S]*?if \(bootstrapResult\.status === 'rejected'\)/,
   'Auto-login must preserve identity and offline fallback handling when bootstrap fails');
 has(frontend, /persist: false/, 'Operational tab cache must not persist across browser sessions');
-has(frontend, /inflight: \\{\\}/, 'API cache must track concurrent requests by cache key');
-has(frontend, /inflightSignal: \\{\\}/, 'API cache must track the AbortSignal controlling each in-flight request');
+assert.ok(frontend.includes('inflight: {},'), 'API cache must track concurrent requests by cache key');
+assert.ok(frontend.includes('inflightSignal: {},'), 'API cache must track the AbortSignal controlling each in-flight request');
 assert.ok(frontend.includes('if (pending && pendingSignal === requestSignal && !(requestSignal && requestSignal.aborted)) return pending;'),
   'Only requests with the same non-aborted signal may share an in-flight request');
 assert.ok(frontend.includes('MEM.inflightSignal[key] = opts.signal || null;'),
