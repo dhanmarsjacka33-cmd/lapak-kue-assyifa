@@ -25,10 +25,16 @@ assert.match(autoLoginCode, /Promise\.allSettled\(\s*\[\s*api\('bootstrap'[\s\S]
 assert.match(autoLoginCode, /if \(meResult\.status === 'rejected'\)[\s\S]*?S\.user = meResult\.value[\s\S]*?if \(bootstrapResult\.status === 'rejected'\)/,
   'Auto-login must preserve identity and offline fallback handling when bootstrap fails');
 has(frontend, /persist: false/, 'Operational tab cache must not persist across browser sessions');
-has(frontend, /inflight: \{\}/, 'API cache must track concurrent requests by cache key');
-has(frontend, /if \(MEM\.inflight\[key\]\) return MEM\.inflight\[key\]/, 'Concurrent requests with the same cache key must share one network request');
-has(frontend, /if \(MEM\.inflight\[key\] === shared\) MEM\.set\(key, data/, 'Only the active in-flight request may populate the cache');
-has(frontend, /Object\.keys\(this\.inflight\)\.filter\(k => k\.startsWith\(p\)\)/, 'Invalidating a cache key must detach matching in-flight requests');
+assert.ok(frontend.includes('inflight: {},'), 'API cache must track concurrent requests by cache key');
+assert.ok(frontend.includes('inflightSignal: {},'), 'API cache must track the AbortSignal controlling each in-flight request');
+assert.ok(frontend.includes('if (pending && pendingSignal === requestSignal && !(requestSignal && requestSignal.aborted)) return pending;'),
+  'Only requests with the same non-aborted signal may share an in-flight request');
+assert.ok(frontend.includes('MEM.inflightSignal[key] = opts.signal || null;'),
+  'API cache must associate each request with its AbortSignal');
+assert.ok(frontend.includes('delete MEM.inflightSignal[key];'),
+  'Only the active request may clear its in-flight signal metadata');
+assert.ok(frontend.includes('delete this.inflightSignal[k];'),
+  'Invalidating a cache key must detach its in-flight signal metadata');
 
 function has(text, pattern, message) {
   assert.match(text, pattern, message);
