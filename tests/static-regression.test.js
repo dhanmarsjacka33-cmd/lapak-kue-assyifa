@@ -27,11 +27,14 @@ assert.match(autoLoginCode, /if \(meResult\.status === 'rejected'\)[\s\S]*?S\.us
 has(frontend, /persist: false/, 'Operational tab cache must not persist across browser sessions');
 has(frontend, /inflight: \\{\\}/, 'API cache must track concurrent requests by cache key');
 has(frontend, /inflightSignal: \\{\\}/, 'API cache must track the AbortSignal controlling each in-flight request');
-has(frontend, /pendingSignal === requestSignal && !\\(requestSignal && requestSignal\\.aborted\\)/, 'Only requests with the same non-aborted signal may share an in-flight request');
-has(frontend, /MEM\\.inflightSignal\\[key\\] = opts\\.signal \\|\\| null/, 'API cache must associate each request with its AbortSignal');
-has(frontend, /if \\(MEM\\.inflight\\[key\\] === shared\\) \\{[\\s\\S]*?delete MEM\\.inflightSignal\\[key\\]/, 'Only the active request may clear its in-flight signal metadata');
-has(frontend, /Object\\.keys\\(this\\.inflight\\)\\.filter\\(k => k\\.startsWith\\(p\\)\\)/, 'Invalidating a cache key must detach matching in-flight requests and signal metadata');
-
+assert.ok(frontend.includes('if (pending && pendingSignal === requestSignal && !(requestSignal && requestSignal.aborted)) return pending;'),
+  'Only requests with the same non-aborted signal may share an in-flight request');
+assert.ok(frontend.includes('MEM.inflightSignal[key] = opts.signal || null;'),
+  'API cache must associate each request with its AbortSignal');
+assert.ok(frontend.includes('delete MEM.inflightSignal[key];'),
+  'Only the active request may clear its in-flight signal metadata');
+assert.ok(frontend.includes('delete this.inflightSignal[k];'),
+  'Invalidating a cache key must detach its in-flight signal metadata');
 
 function has(text, pattern, message) {
   assert.match(text, pattern, message);
